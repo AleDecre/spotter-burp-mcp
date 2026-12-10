@@ -1,3 +1,4 @@
+// Modified by the Spotter fork, 2026 (GPL-3.0 section 5a); see NOTICE.
 package net.portswigger.mcp.config
 
 import burp.api.montoya.MontoyaApi
@@ -42,7 +43,7 @@ object Dialogs {
 
     private fun createDialog(parent: Component?): JDialog {
         val parentWindow = SwingUtilities.getWindowAncestor(parent)
-        return JDialog(parentWindow, "", Dialog.ModalityType.APPLICATION_MODAL).apply {
+        return JDialog(parentWindow, "Spotter MCP Server", Dialog.ModalityType.APPLICATION_MODAL).apply {
             background = Design.Colors.surface
             defaultCloseOperation = JDialog.DISPOSE_ON_CLOSE
             isResizable = true
@@ -404,10 +405,9 @@ object Dialogs {
             rightPanel.add(Box.createVerticalGlue())
 
             val buttonPanel = JPanel().apply {
-                layout = GridLayout(2, 2, Design.Spacing.SM, Design.Spacing.SM)
+                layout = GridLayout(0, 1, Design.Spacing.SM, Design.Spacing.SM)
                 background = Design.Colors.surface
                 alignmentX = Component.CENTER_ALIGNMENT
-                preferredSize = Dimension(390, 80)
             }
 
             options.forEachIndexed { index, option ->
@@ -421,8 +421,7 @@ object Dialogs {
 
                     else -> Design.createOutlinedButton(option)
                 }.apply {
-                    preferredSize = Dimension(190, 32)
-                    font = font.deriveFont(10f)
+                    toolTipText = option
                     addActionListener {
                         result = index
                         dialog.dispose()
@@ -445,10 +444,9 @@ object Dialogs {
             contentPanel.add(Box.createVerticalStrut(Design.Spacing.XL))
 
             val buttonPanel = JPanel().apply {
-                layout = GridLayout(2, 2, Design.Spacing.SM, Design.Spacing.SM)
+                layout = GridLayout(0, 1, Design.Spacing.SM, Design.Spacing.SM)
                 background = Design.Colors.surface
                 alignmentX = Component.CENTER_ALIGNMENT
-                preferredSize = Dimension(370, 80)
             }
 
             options.forEachIndexed { index, option ->
@@ -457,8 +455,7 @@ object Dialogs {
                     1, 2 -> Design.createOutlinedButton(option)
                     else -> Design.createTextButton(option)
                 }.apply {
-                    preferredSize = Dimension(180, 32)
-                    font = font.deriveFont(10f)
+                    toolTipText = option
                     addActionListener {
                         result = index
                         dialog.dispose()
@@ -473,9 +470,9 @@ object Dialogs {
         dialog.contentPane = contentPanel
 
         if (requestContent.isNullOrBlank()) {
-            dialog.preferredSize = Dimension(420, 350)
+            dialog.preferredSize = Dimension(440, 380)
         } else {
-            dialog.preferredSize = Dimension(860, 400)
+            dialog.preferredSize = Dimension(940, 480)
         }
 
         dialog.pack()

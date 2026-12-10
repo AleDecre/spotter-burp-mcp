@@ -1,3 +1,4 @@
+// Modified by the Spotter fork, 2026 (GPL-3.0 section 5a); see NOTICE.
 pluginManagement {
     repositories {
         gradlePluginPortal()
@@ -16,4 +17,4 @@ plugins {
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 
-rootProject.name = "burp-mcp"
+rootProject.name = "spotter-burp-mcp"

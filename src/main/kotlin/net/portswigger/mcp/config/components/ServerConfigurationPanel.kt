@@ -1,3 +1,4 @@
+// Modified by the Spotter fork, 2026 (GPL-3.0 section 5a); see NOTICE.
 package net.portswigger.mcp.config.components
 
 import net.portswigger.mcp.config.Design
@@ -18,6 +19,13 @@ class ServerConfigurationPanel(
     private lateinit var alwaysAllowHttpHistoryCheckBox: JCheckBox
     private lateinit var alwaysAllowWebSocketHistoryCheckBox: JCheckBox
     private lateinit var alwaysAllowOrganizerCheckBox: JCheckBox
+
+    /** Asks before a change that lowers protection; the box is reverted when the user cancels. Replaceable in tests. */
+    internal var confirmRisk: (String) -> Boolean = { message ->
+        JOptionPane.showOptionDialog(this, message, "Lower protection?", JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE,
+            null, arrayOf("Continue", "Cancel"), "Cancel") == 0
+    }
+    private var reverting = false
 
     init {
         layout = BoxLayout(this, BoxLayout.Y_AXIS)
@@ -51,13 +59,16 @@ class ServerConfigurationPanel(
         val configEditingToolingCheckBox = createCheckBoxWithSubtitle(
             "Enable tools that can edit your config",
             "WARNING: Can execute code",
-            config.configEditingTooling
+            config.configEditingTooling,
+            riskWhen = true,
+            risk = "Enable tools that can edit Burp's configuration?\n\nThe agent could change project and user options, which can lead to code execution."
         ) { config.configEditingTooling = it }
         add(configEditingToolingCheckBox)
         add(createVerticalStrut(Design.Spacing.MD))
 
         val httpRequestApprovalCheckBox = createStandardCheckBox(
-            "Require approval for HTTP requests", config.requireHttpRequestApproval
+            "Require approval for HTTP requests", config.requireHttpRequestApproval,
+            riskWhen = false, risk = "Send the agent's requests without asking?\n\nRequests to any target will go out without your approval."
         ) { config.requireHttpRequestApproval = it }
         add(httpRequestApprovalCheckBox)
         add(createVerticalStrut(Design.Spacing.MD))
@@ -114,7 +125,8 @@ class ServerConfigurationPanel(
 
     private fun createDataAccessApprovalCheckBox(): JCheckBox {
         return createStandardCheckBox(
-            "Require approval for project data access", config.requireDataAccessApproval
+            "Require approval for project data access", config.requireDataAccessApproval,
+            riskWhen = false, risk = "Let the agent read project data without asking?\n\nHTTP history, WebSocket history and Organizer become readable without approval."
         ) { enabled ->
             config.requireDataAccessApproval = enabled
             if (!enabled) {
@@ -140,17 +152,25 @@ class ServerConfigurationPanel(
     }
 
     private fun createStandardCheckBox(
-        text: String, initialValue: Boolean, onChange: (Boolean) -> Unit
+        text: String, initialValue: Boolean, riskWhen: Boolean? = null, risk: String? = null, onChange: (Boolean) -> Unit
     ): JCheckBox {
         return JCheckBox(text).apply {
             alignmentX = LEFT_ALIGNMENT
             isSelected = initialValue
             font = Design.Typography.bodyLarge
             foreground = Design.Colors.onSurface
-            addItemListener { event ->
-                onChange(event.stateChange == ItemEvent.SELECTED)
-            }
+            addItemListener { event -> guarded(this, event, riskWhen, risk, onChange) }
         }
+    }
+
+    private fun guarded(box: JCheckBox, event: ItemEvent, riskWhen: Boolean?, risk: String?, onChange: (Boolean) -> Unit) {
+        val selected = event.stateChange == ItemEvent.SELECTED
+        if (!reverting && risk != null && selected == riskWhen && !confirmRisk(risk)) {
+            reverting = true
+            try { box.isSelected = !selected } finally { reverting = false }
+            return
+        }
+        onChange(selected)
     }
 
     private fun createIndentedCheckBox(
@@ -170,16 +190,14 @@ class ServerConfigurationPanel(
     }
 
     private fun createCheckBoxWithSubtitle(
-        mainText: String, subtitleText: String, initialValue: Boolean, onChange: (Boolean) -> Unit
+        mainText: String, subtitleText: String, initialValue: Boolean, riskWhen: Boolean? = null, risk: String? = null, onChange: (Boolean) -> Unit
     ): JPanel {
         val checkBox = JCheckBox(mainText).apply {
             alignmentX = LEFT_ALIGNMENT
             isSelected = initialValue
             font = Design.Typography.bodyLarge
             foreground = Design.Colors.onSurface
-            addItemListener { event ->
-                onChange(event.stateChange == ItemEvent.SELECTED)
-            }
+            addItemListener { event -> guarded(this, event, riskWhen, risk, onChange) }
         }
 
         val subtitleLabel = JLabel(subtitleText).apply {
