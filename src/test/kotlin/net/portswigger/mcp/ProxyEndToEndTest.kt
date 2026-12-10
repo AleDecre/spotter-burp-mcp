@@ -1,3 +1,4 @@
+// Modified by the Burp MCP privacy fork, 2026 (GPL-3.0 section 5a); see NOTICE.
 package net.portswigger.mcp
 
 import burp.api.montoya.MontoyaApi
@@ -218,7 +219,7 @@ class ProxyEndToEndTest {
             assertFalse(result!!.isError == true)
             val content = (result.content.first() as TextContent).text
             assertTrue(content.contains("\"enabled\":true"), content)
-            assertTrue(content.contains("1.5.0-privacy.24"), content)
+            assertTrue(content.contains(net.portswigger.mcp.BuildInfo.version), content)
             val blocked = client.callTool("url_encode", mapOf("content" to "test"))
             assertTrue(blocked?.isError == true, "The bridge must preserve Burp's non-privacy tool gate")
         }

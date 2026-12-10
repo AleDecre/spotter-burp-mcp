@@ -1,0 +1,19 @@
+Burp MCP Server with selective HTTP privacy
+
+This program is a modified version of "Burp Suite MCP Server Extension" by
+PortSwigger Ltd (https://github.com/PortSwigger/mcp-server), distributed under
+the GNU General Public License version 3 (see LICENSE). It is not an official
+PortSwigger release and is not endorsed by PortSwigger. Burp Suite is a
+trademark of PortSwigger Ltd.
+
+Modifications (2026), by the contributors of this fork:
+- selective, reversible masking of HTTP traffic before it reaches MCP clients
+  (src/main/kotlin/net/portswigger/mcp/privacy/) and the privacy_* tools;
+- a stdio bridge for Claude Desktop (src/main/kotlin/net/portswigger/mcp/bridge/);
+- one-click client installation, client status, server instructions;
+- configuration UI changes, approval dialog changes and a plugin API.
+Files changed from the upstream project carry a notice in their first line;
+the full history is in the git log.
+
+Third-party components bundled in the release jars and their licenses are
+listed in THIRD_PARTY_NOTICES.md; license texts are in licenses/.

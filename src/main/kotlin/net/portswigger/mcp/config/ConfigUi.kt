@@ -1,3 +1,4 @@
+// Modified by the Burp MCP privacy fork, 2026 (GPL-3.0 section 5a); see NOTICE.
 package net.portswigger.mcp.config
 
 import io.ktor.util.network.*
@@ -431,7 +432,7 @@ class ConfigUi(private val config: McpConfig, private val proxyJarManager: Proxy
             add(JLabel("Burp MCP Server · selective privacy").apply {
                 font = Design.Typography.titleMedium
                 alignmentX = LEFT_ALIGNMENT
-                toolTipText = "Version 1.5.0-privacy.24"
+                toolTipText = "Version ${net.portswigger.mcp.BuildInfo.version}"
             })
             add(createVerticalStrut(8))
             add(JPanel(java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 8, 0)).apply {

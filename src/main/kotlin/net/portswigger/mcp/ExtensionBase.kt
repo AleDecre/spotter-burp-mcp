@@ -1,3 +1,4 @@
+// Modified by the Burp MCP privacy fork, 2026 (GPL-3.0 section 5a); see NOTICE.
 package net.portswigger.mcp
 
 import burp.api.montoya.BurpExtension

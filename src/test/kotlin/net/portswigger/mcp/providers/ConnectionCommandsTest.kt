@@ -73,7 +73,7 @@ class ConnectionCommandsTest {
 
     @Test fun `Claude Desktop config launches the bridge with the local Streamable HTTP endpoint`() {
         val java = "C:\\Users\\o'brien x\\BurpSuite\\jre\\bin\\java.exe"
-        val proxy = "C:\\Users\\o'brien x\\AppData\\Roaming\\BurpSuite\\mcp-proxy\\mcp-privacy-proxy-1.5.0-p24.jar"
+        val proxy = "C:\\Users\\o'brien x\\AppData\\Roaming\\BurpSuite\\mcp-proxy\\mcp-privacy-proxy-0123456789ab.jar"
         val config = ConnectionCommands.claudeDesktop("0.0.0.0", 9988, java, proxy)
         val entry = Json.parseToJsonElement(config.text).jsonObject.getValue("mcpServers").jsonObject.getValue("burp-privacy").jsonObject
         assertEquals(java, entry.getValue("command").jsonPrimitive.content)

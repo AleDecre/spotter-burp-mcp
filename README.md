@@ -1,26 +1,13 @@
-# Burp Suite MCP Server Extension
+# Burp MCP Server with selective HTTP privacy
 
-The current extension is **1.5.0-privacy.24**. Its native selective HTTP privacy control lives in the Burp MCP tab; while enabled, only `privacy_*` tools can execute. No VSIX or campaign runner is required. This heuristic detector preserves readable text; unknown sensitive data can remain and requires local review. The older bridge examples in [mcp/README.md](mcp/README.md) describe separate optional integrations.
+A fork of PortSwigger's [Burp Suite MCP Server](https://github.com/PortSwigger/mcp-server) extension for using AI agents (Claude Desktop, Claude Code, VS Code, Codex) on pentest traffic without handing them client data. **This is not an official PortSwigger release** and is not endorsed by PortSwigger.
 
-## Overview
+- **Selective, reversible masking.** Hosts, cookies, tokens, e-mails, identifiers, encoded blobs and your own sensitive terms are replaced inside Burp by stable placeholders. Burp restores them when the agent sends a request, so the agent can test without seeing the values.
+- **Copilot workflow.** You browse and decide; the agent finds, reads and tests your traffic with `privacy_*` tools and records a verdict on each test in Burp's Organizer.
+- **Plug and play.** One click installs it in Claude Desktop, and updates keep the client working without reconfiguration.
+- **Heuristic, not a guarantee.** Unknown sensitive data can slip through. Review what the agent sees in the **Review** tab and read [SECURITY.md](SECURITY.md).
 
-Integrate Burp Suite with AI Clients using the Model Context Protocol (MCP).
-
-For more information about the protocol visit: [modelcontextprotocol.io](https://modelcontextprotocol.io/)
-
-## Features
-
-- Connect Burp Suite to AI clients through MCP
-- Copyable connection commands for Claude Code, VS Code and Codex
-- Serves both Streamable HTTP (`/mcp`) and legacy SSE (`/`) transports
-- Comes with packaged Stdio MCP proxy server
-
-## Usage
-
-- Install the extension in Burp Suite
-- Configure your Burp MCP server in the extension settings
-- Configure your MCP client to use the Burp SSE MCP server or stdio proxy
-- Interact with Burp through your client!
+Requirements: Burp Suite Professional or Community with Java 21 or newer (Burp's bundled runtime is fine). Scanner, Collaborator and issue tools need Burp Suite Professional.
 
 ## Quick start: Claude Desktop and Burp on the same PC
 
@@ -29,7 +16,7 @@ Use this when Burp Suite and Claude Desktop run on the **same machine**, either 
 ### 1. Load the extension in Burp
 
 1. In Burp, open **Extensions > Installed**. If an older `burp-mcp-...-privacy` extension is listed, select it and click **Remove**.
-2. Click **Add**, choose **Java** as the type and select `burp-mcp-privacy-1.5.0-p24.jar` (from the release folder, or `build/libs/burp-mcp-all.jar` if you built it yourself).
+2. Click **Add**, choose **Java** as the type and select the release jar (`burp-mcp-privacy-<version>.jar`, or `build/libs/burp-mcp-all.jar` if you built it yourself).
 3. Open the **MCP** tab. Check that the server is enabled and listening on `http://127.0.0.1:9876/mcp`. Leave privacy masking enabled.
 
 ### 2. Install in Claude Desktop
@@ -58,10 +45,9 @@ The Desktop log for this server is `mcp-server-burp-privacy.log`. On Windows it 
 
 | Message in the log | Cause | Fix |
 |---|---|---|
-| `local runtime startup failed (... Unable to establish loopback connection <- SocketException: Invalid argument: connect)` | Windows only. Java needs a local socket to start its HTTP client. On some company PCs, a security policy or endpoint protection blocks these sockets in the user's `%TEMP%`. | From p12 the bridge uses `%ProgramData%\BurpMcpBridge\ipc` instead. If that folder is blocked too, add `"env": { "BURP_MCP_IPC_DIR": "C:\\<allowed folder>" }` to the `burp-privacy` entry. |
+| `local runtime startup failed (... Unable to establish loopback connection <- SocketException: Invalid argument: connect)` | Windows only. Java needs a local socket to start its HTTP client. On some company PCs, a security policy or endpoint protection blocks these sockets in the user's `%TEMP%`. | The bridge uses `%ProgramData%\BurpMcpBridge\ipc` instead. If that folder is blocked too, add `"env": { "BURP_MCP_IPC_DIR": "C:\\<allowed folder>" }` to the `burp-privacy` entry. |
 | `cannot initialize the local Burp connection` | Burp was not reachable within the startup wait (45 s by default): it is not running, the extension is not loaded, or the port is different. | Start Burp, check the **MCP** tab, then restart Desktop. |
 | `Burp returned an empty tool catalog` | The extension loaded only partly. | Remove and add the extension again in Burp, then restart Desktop. |
-| `HTTP 404 from the local MCP endpoint` (bridge p12 or older) | Burp was restarted or the extension reloaded, so the old session is gone. | From p13 the bridge reconnects automatically. With an older bridge, fully quit and reopen Claude Desktop. |
 | `Server transport closed unexpectedly` with no bridge message | The `java` or `.jar` path is wrong. | Check both paths in the configuration file. |
 
 A bridge started by hand from a terminal is not a test of Desktop: Desktop starts it with its own environment. Always test with `privacy_status` from inside Desktop.
@@ -71,7 +57,7 @@ A bridge started by hand from a terminal is not a test of Desktop: Desktop start
 On some machines setup can be tedious: corporate antivirus/EDR (for example Trend Micro), VMs, WSL, Store installations of Claude Desktop or several copies of the config file can make the bridge fail without a clear message. You can let an agent with terminal access (Claude Code, Codex, or Claude Desktop with file access) on the **same machine** as Burp and the client do the work. Load the extension in Burp first, then paste this prompt:
 
 ```text
-Configure the MCP server "burp-privacy" (Burp MCP Privacy extension 1.5.0-privacy.24) for this client: [Claude Desktop / Claude Code / Codex / VS Code].
+Configure the MCP server "burp-privacy" (Burp MCP privacy extension) for this client: [Claude Desktop / Claude Code / Codex / VS Code].
 Work only on this machine and follow these rules:
 - Do not send requests to targets and do not use any Burp tool other than privacy_status. Do not disable privacy masking.
 - Before changing a config file, show me the change and ask for confirmation; always keep a backup. Keep existing servers and preferences.
@@ -87,7 +73,7 @@ Steps:
    - Client in WSL with Burp on Windows: run Burp's Windows java.exe through /mnt/<drive>/... with the Windows path of the bridge.
 5. Tell me to fully quit the client (on Windows also from the tray) and reopen it, then check the client log (for Claude Desktop: mcp-server-burp-privacy.log in Claude's logs folder).
 6. If the log shows "Unable to establish loopback connection" or "SocketException: Invalid argument: connect", antivirus or a policy probably blocks local sockets in %TEMP%: add "env": {"BURP_MCP_IPC_DIR": "<allowed local folder outside the user profile>"} to the entry, create the folder and have me restart the client.
-7. Verify only with privacy_status from burp-privacy: enabled true and version 1.5.0-privacy.24. Starting the bridge by hand from a terminal does not prove the client works.
+7. Verify only with privacy_status from burp-privacy: enabled true and the version shown in Burp's MCP tab. Starting the bridge by hand from a terminal does not prove the client works.
 8. Summarize what you changed, where the backups are and how to undo the changes.
 ```
 
@@ -129,7 +115,6 @@ Placeholders are derived from a secret **placeholder key** (HMAC): the same valu
 - **Lost project state.** The key is also remembered in Burp user preferences (keys only, no values). If the same Burp project loses its saved privacy state, the key is reused automatically.
 - **New project or another machine.** Use **Show recovery key** and save the `bmpk1-…` code in your password manager. In the new project use **Restore key…**: pick a key used on this machine or paste the code. Values then get back the placeholders the agent already knows.
 - **Rotate key** gives every value a new placeholder. Use it between engagements.
-- A project saved by p15 keeps its old counter placeholders. New values get stable ones.
 - Keep the recovery key as confidential as the engagement data: with it, masked values can be checked against guesses.
 
 ### Map limits
@@ -138,7 +123,7 @@ The local map (value ↔ placeholder) holds up to 100,000 entries or 32 million 
 
 ### File uploads and binary request bodies
 
-Requests are no longer refused because of a file upload. In `multipart/form-data` bodies, text fields stay readable (and masked), while each binary or non-text part is replaced by `[MCP: PART BODY OMITTED #n; image/jpeg; N bytes; …]`. Other binary or compressed request bodies become `[MCP: REQUEST BODY OMITTED #1; …]`. The omissions are listed in `requestOmissions`.
+In `multipart/form-data` bodies, text fields stay readable (and masked), while each binary or non-text part is replaced by `[MCP: PART BODY OMITTED #n; image/jpeg; N bytes; …]`. Other binary or compressed request bodies become `[MCP: REQUEST BODY OMITTED #1; …]`. The omissions are listed in `requestOmissions`.
 
 When the agent sends a modified request, each marker works as follows:
 
@@ -154,22 +139,18 @@ When the agent sends a modified request, each marker works as follows:
 - **Whole words:** words without digits propagate only as whole words. `Mario` is masked in `Mario Rossi`, not inside `Marione`.
 - **The agent's own values:** values the agent wrote in clear in a request it sent stay in clear in the returned exchange.
 
-Before p17, a value registered from a JSON field such as `"name":"Content"` was propagated into header names (`Content-Length` became `__MCP_PRIVATE_…_VALUE_…-Length`). Such existing map entries are no longer propagated.
+### Token economy
 
-### Token economy (p18)
+Large responses can cost a lot of tokens. The extension keeps output small without unmasking anything sensitive:
 
-Large responses can cost a lot of tokens. p18 reduces this without unmasking anything that was sensitive:
-
-- **Shorter placeholders:** `__MCP_1a2b3c4d_EMAIL_9f8e7d6c5b4a__` (8 hex key ID, 12 hex HMAC) instead of the p16/p17 `__MCP_PRIVATE_<32 hex>_EMAIL_<16 hex>__`. The old long and p15 forms still restore, so older chats and notes keep working.
-- **Code identifiers stay code:** a value that looks like a camelCase identifier (`auditLog`) is still masked as a value, but no longer replaced inside JSON keys. Sensitive terms and non-identifier values (e-mails, hosts, IDs with digits) are still masked inside keys.
+- **Short placeholders:** `__MCP_1a2b3c4d_EMAIL_9f8e7d6c5b4a__` (8 hex key ID, 12 hex HMAC).
+- **Code identifiers stay code:** a value that looks like a camelCase identifier (`auditLog`) is still masked as a value, but not replaced inside JSON keys. Sensitive terms and non-identifier values (e-mails, hosts, IDs with digits) are still masked inside keys.
 - **Scripts and stylesheets:** in JavaScript/CSS bodies only credential-like keys (`password`, `token`, `secret`, `apiKey`, `session`, …) register new values; `name=contents` in a bundle is code, not data.
-- **Browser versions:** `Chrome/158.0.0.0` is no longer taken for an IP address; real IPv4 addresses (valid octets) are still masked.
+- **Browser versions:** `Chrome/158.0.0.0` is not taken for an IP address; real IPv4 addresses (valid octets) are still masked.
 - **No JSON escaping of HTTP text:** `privacy_read_document` returns one header line plus the raw masked text, and the clipboard copy is plain text with BEGIN/END sections, so quotes and line breaks are not escaped (`\"`, `\r\n`).
 - **Search instead of paging:** `privacy_read_document` with `search` returns offsets with short context; the agent reads only those parts.
 - **Bounded copy:** *Copy masked exchange* includes at most 12000 characters per message and says where the rest is.
 - **Paths in lists:** history and Site map rows carry the masked path and query, so the agent picks endpoints without preparing every exchange; `pathContains` filters them.
-
-**After upgrading, press Reset with the same key** (Burp MCP tab, keep the current key) if the map was filled with code identifiers by earlier versions: thanks to the deterministic placeholders, real values come back with the same placeholders, and the polluted entries disappear. Only p15 counter placeholders are not recreated.
 
 ### Sending requests in privacy mode (Repeater equivalent)
 
@@ -182,34 +163,34 @@ Direct tools (`send_http1_request`, `create_repeater_tab`, …) are blocked whil
 - **Labels:** the agent puts a short test label in `note` (Organizer note) or `name` (tab title), never in a marker header or parameter such as `X-PT-Test`, which would change what the target receives.
 - **Site map:** `privacy_list_site_map` lists every URL Burp knows for a target as masked rows; do not export URLs from Burp to the chat, that would bypass masking.
 
-### Searching history and site map (p19)
+### Searching history and site map
 
 Rows are compact text: a header line (`[proxy: N rows; items A-B of T; next offset=B]` or `end`), a column line, then `reference method status type host path` per exchange (masked host and path exactly as in the documents; `type` is the response content category: json, html, script, css, xml, image, font, form, text, other, none). Optional filters, combined with AND: `method` (`POST`, `GET,PUT`), `status` (`200`, `4xx`, `500-599`, `none`), `type`, `inScopeOnly`, `pathContains` or `pathRegex` (Java regex) on the masked path and query, and `contentContains` (2–200 characters) on the masked request and response, which adds a `match` line with short context. Filters only see masked text or metadata, so searching for an original value finds nothing. `offset` is a position in the source: continue with the `next offset` from the header. Path filters mask at most 400 and content search at most 100 exchanges per call (`scan limit reached`).
 
 Example: *"list POST requests with status 5xx whose response mentions `exception`"* becomes `privacy_list_http_history method=POST status=5xx contentContains=exception`.
 - **Requests you send from Repeater** are readable with `privacy_list_http_history source=repeater`.
 
-The error returned by a blocked tool now names its privacy equivalent.
+The error returned by a blocked tool names its privacy equivalent.
 
-### Encoded values and tester tools (p20)
+### Encoded values and tester tools
 
 - **Encoded values are masked whole, generically.** Any value of 32+ base64/base64url/hex characters (also URL-encoded, JSON-escaped or HTML-entity-encoded) that decodes to text, possibly through deflate/zlib/gzip and nested encodings, becomes one `ENCODED` placeholder: SAML messages, serialized state, encoded cookies, `RelayState`… Everything inside (XML text and attribute values, JSON strings, form values) is registered too, so it stays masked where it appears in clear (a NameID, a tenant ID, an internal host). Long random-looking tokens become `TOKEN`. Data URIs and subresource-integrity hashes stay readable.
 - **`privacy_decode`** opens an `ENCODED` placeholder (or a JWT): decoding steps plus the masked content, with element, attribute and claim names readable. To send a modified copy, write `[MCP: ENCODE <steps>]content[/MCP]` in the request: placeholders are restored, then the steps are applied (for example `deflate,base64,url` for a SAML redirect).
-- **Less noise.** Registered values that are dictionary words or identifiers built from them (`function`, `links`, `getElementById`) are no longer propagated into scripts, stylesheets and HTML tags. Parameter names and JSON keys are not split by a masked word (`appian_environment` stays readable).
+- **Less noise.** Registered values that are dictionary words or identifiers built from them (`function`, `links`, `getElementById`) are not propagated into scripts, stylesheets and HTML tags. Parameter names and JSON keys are not split by a masked word (`appian_environment` stays readable).
 - **Access-control tests:** `authFrom` on `privacy_send_http_request` takes the session headers (Cookie, Authorization, CSRF/token headers) of another reference of the same origin, or `"latest"` = the browser's current session from Proxy (works after a token expires). `stripAuth` removes them. `privacy_compare_documents` diffs two masked documents.
 - **`privacy_send_variants`**: up to 50 variants of a request with `[MCP: PAYLOAD]`, one line per result (status, bytes, ms, reference, optional `contains`).
 - **`privacy_list_parameters`**: parameter inventory of an origin with usage and reflection counts.
 - **`privacy_list_websocket_history`**: masked WebSocket messages, readable with `privacy_prepare_http_exchange`.
 - **Professional:** `privacy_collaborator_payload` / `privacy_collaborator_interactions` (masked out-of-band hits) and `privacy_report_finding` (records a confirmed issue in Burp, with real values restored locally).
-- **Smaller Burp projects.** Earlier versions rewrote the whole privacy state (including up to 32M characters of captured tool traffic) into the project every 5 seconds after any change, and Burp keeps superseded copies in the project file. Now: checkpoints every 10 minutes and on unload, no masked documents/preview, no large or derived map values, only Repeater and explicitly shared exchanges (last 100, 8M characters) in a separate value, and nothing identical is rewritten. Space already used is not given back by the extension: save a copy of the project from Burp (**Save copy**) or start a new project to get a compact file.
+- **Small Burp projects.** Privacy state is checkpointed every 10 minutes and on unload; only what cannot be rebuilt is saved (the map, references, activity, and the last 100 Repeater or shared exchanges up to 8M characters), and nothing identical is rewritten.
 
-### Test verdicts in Organizer (p21)
+### Test verdicts in Organizer
 
 `privacy_send_http_request` returns `organizer`, the reference of the Organizer item it saved. After judging the response, the agent calls `privacy_set_verdict` with it: the row turns red (`[VULN ALTA|MEDIA|BASSA|INFO] label — detail` with what is vulnerable, payload, evidence and impact), green (`[NON VULN] label — reason`) or yellow (`[DUBBIO] label — reason`). Placeholders in the note are restored locally. With any other reference (for example a `privacy_send_variants` result) a new marked Organizer item is created; the same happens if Burp does not apply the change to the existing item.
 
-From p22 the agent can read notes back with `privacy_read_note` (Organizer and Proxy items): a note written through MCP and unchanged in Burp is returned exactly as written, with placeholders; a note edited or written in Burp is masked locally, including short and numeric values already known. Listing rows with a note end with `note=vuln-alta|vuln-media|vuln-bassa|vuln-info|non-vuln|dubbio|mcp|user`. `privacy_set_verdict` can be called again on the same item to update it.
+The agent can read notes back with `privacy_read_note` (Organizer and Proxy items): a note written through MCP and unchanged in Burp is returned exactly as written, with placeholders; a note edited or written in Burp is masked locally, including short and numeric values already known. Listing rows with a note end with `note=vuln-alta|vuln-media|vuln-bassa|vuln-info|non-vuln|dubbio|mcp|user`. `privacy_set_verdict` can be called again on the same item to update it.
 
-### Copilot tools and the final report (p23)
+### Copilot tools
 
 The extension is a copilot: the tester browses and decides, the agent works on that traffic.
 
@@ -232,19 +213,11 @@ Ensure that the following prerequisites are met before building and installing t
 
 ### Building the Extension
 
-1. **Clone the Repository**: Obtain the source code for the MCP Server Extension.
-   ```
-   git clone https://github.com/PortSwigger/mcp-server.git
-   ```
+1. **Clone this repository** and move into its root directory.
 
-2. **Navigate to the Project Directory**: Move into the project's root directory.
+2. **Test and build** with Gradle:
    ```
-   cd mcp-server
-   ```
-
-3. **Build the JAR File**: Use Gradle to build the extension.
-   ```
-   ./gradlew embedProxyJar
+   ./gradlew test embedProxyJar
    ```
 
    This command compiles the source code and packages it into a JAR file located in `build/libs/burp-mcp-all.jar`.
@@ -264,14 +237,17 @@ Upon successful loading, the MCP Server Extension will be active within Burp Sui
 ## Configuration
 
 ### Configuring the Extension
-Configuration for the extension is done through the Burp Suite UI in the `MCP` tab.
-- **Toggle the MCP Server**: The `Enabled` checkbox controls whether the MCP server is active.
-- **Enable config editing**: The `Enable tools that can edit your config` checkbox allows the MCP server to expose tools which can edit Burp configuration files.
-- **Advanced options**: You can configure the port and host for the MCP server. By default, it listens on `http://127.0.0.1:9876`.
+
+Everything is in Burp's **MCP** tab. The header shows the server, the connected client and its last call, privacy, the recovery key and approvals; click an item to go where it is changed.
+
+- **Connect:** Install in Claude Desktop, commands for other clients, and the server host and port (default `http://127.0.0.1:9876`).
+- **Privacy:** masking on/off, terms that are always masked, the allowlist, plugin settings and the placeholder key.
+- **Review:** compare the last exchange as original and as the agent saw it, start a new privacy session, and browse activity and evidence.
+- **Server & permissions:** server on/off, approvals for requests and project data, config-editing tools and auto-approved targets. Changes that lower protection ask for confirmation.
 
 ### Connect Claude Code, VS Code or Codex
 
-The MCP tab now has three command buttons: **Command for Claude Code**, **Command for VS Code**, and **Command for Codex**. Automatic installers, JSON export, proxy extraction buttons and the generic manual-install link have been removed from this panel.
+Under **Other clients** in the **Connect** tab there are three command buttons: **Command for Claude Code**, **Command for VS Code** and **Command for Codex**.
 
 1. Start Burp's MCP server and keep selective HTTP privacy enabled.
 2. Choose where you will paste the command: **Windows - PowerShell**, **WSL - Bash (Burp on Windows)**, or **Linux / macOS - Bash** as available on the machine running Burp.
@@ -279,7 +255,7 @@ The MCP tab now has three command buttons: **Command for Claude Code**, **Comman
 4. Paste into the selected terminal with the relevant client CLI installed. Burp only generates the command; it does not run it or edit client settings.
 5. Reconnect the client and ask it to run only privacy_status. Check the expected version and enabled: true.
 
-Native commands use Streamable HTTP at http://127.0.0.1:9876/mcp (or the applied local server port). WSL commands for Claude Code and Codex launch the Windows Java executable with the bundled stdio-to-Streamable-HTTP bridge. It is extracted automatically to a versioned filename and connects to the Windows loopback /mcp endpoint. It forwards JSON-RPC responses and tool catalogs directly, without the legacy proxy’s fallback server identity or startup catalog cache. Initialization failures and empty initial catalogs produce explicit errors. WSL interoperability and standard /mnt drive mounts are required. Spaces, quotes and shell metacharacters in paths are quoted.
+Native commands use Streamable HTTP at http://127.0.0.1:9876/mcp (or the applied local server port). WSL commands for Claude Code and Codex launch the Windows Java executable with the bundled stdio-to-Streamable-HTTP bridge. It is extracted automatically to a file named after its content and connects to the Windows loopback /mcp endpoint. It forwards JSON-RPC responses and tool catalogs directly, without the legacy proxy’s fallback server identity or startup catalog cache. Initialization failures and empty initial catalogs produce explicit errors. WSL interoperability and standard /mnt drive mounts are required. Spaces, quotes and shell metacharacters in paths are quoted.
 
 The VS Code button registers an HTTP server in the editor user profile. From WSL it invokes Windows PowerShell to register the Windows VS Code profile. It does not configure the separate Codex or Claude Code clients; check tool availability in the actual editor/harness session.
 
@@ -302,3 +278,7 @@ The tool name is auto-derived from its parameters data class. A description is a
 a string or a `List<ContentBlock>` to provide data back to the LLM.
 
 Extend the Paginated interface to add auto-pagination support.
+
+## License
+
+GPL-3.0, like the upstream project: see [LICENSE](LICENSE) and [NOTICE](NOTICE). Bundled third-party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Contributions: [CONTRIBUTING.md](CONTRIBUTING.md). Changes: [CHANGELOG.md](CHANGELOG.md).

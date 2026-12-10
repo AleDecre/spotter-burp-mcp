@@ -1,3 +1,4 @@
+// Modified by the Burp MCP privacy fork, 2026 (GPL-3.0 section 5a); see NOTICE.
 import java.time.Instant
 
 abstract class EmbedProxyJarTask : DefaultTask() {
@@ -79,10 +80,24 @@ application {
 }
 
 tasks {
+    // Single source of the version: gradle.properties -> resource read by BuildInfo.
+    processResources {
+        val v = project.version.toString()
+        inputs.property("version", v)
+        filesMatching("burp-mcp-version.properties") { expand("version" to v) }
+    }
+
+    // GPL notice, license texts and third-party notices travel inside every distributed jar.
+    val legalFiles = copySpec {
+        from(rootDir) { include("LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md", "licenses/**") }
+        into("META-INF/burp-mcp-privacy")
+    }
+
     val privacyProxyJar = register<Jar>("privacyProxyJar") {
         dependsOn(classes)
         archiveFileName.set("mcp-privacy-proxy.jar")
         destinationDirectory.set(layout.buildDirectory.dir("libs"))
+        with(legalFiles)
         from(sourceSets.main.get().output) { include("net/portswigger/mcp/bridge/**") }
         from({ configurations.runtimeClasspath.get().filter {
             it.name.startsWith("kotlin-stdlib") || it.name.startsWith("kotlinx-serialization")
@@ -113,6 +128,7 @@ tasks {
     shadowJar {
         archiveClassifier.set("")
         mergeServiceFiles()
+        with(legalFiles)
 
         manifest {
             attributes(

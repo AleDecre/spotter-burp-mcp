@@ -1,3 +1,4 @@
+// Modified by the Burp MCP privacy fork, 2026 (GPL-3.0 section 5a); see NOTICE.
 package net.portswigger.mcp
 
 import burp.api.montoya.MontoyaApi
@@ -39,7 +40,7 @@ class KtorServerManager(private val api: MontoyaApi) : ServerManager {
                 server = null
 
                 val mcpServer = Server(
-                    Implementation("burp-suite", "1.5.0-privacy.24"), ServerOptions(
+                    Implementation("burp-suite", BuildInfo.version), ServerOptions(
                         capabilities = ServerCapabilities(
                             tools = ServerCapabilities.Tools(listChanged = false)
                         )
