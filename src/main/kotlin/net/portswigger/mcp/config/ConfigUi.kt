@@ -368,7 +368,7 @@ class ConfigUi(private val config: McpConfig, private val proxyJarManager: Proxy
         val header = JPanel().apply {
             layout = BoxLayout(this, BoxLayout.Y_AXIS)
             border = BorderFactory.createEmptyBorder(16, 20, 12, 20)
-            add(JLabel("Burp MCP Server 1.5.0-privacy.23").apply {
+            add(JLabel("Burp MCP Server 1.5.0-privacy.24").apply {
                 font = Design.Typography.headlineMedium
                 alignmentX = LEFT_ALIGNMENT
             })

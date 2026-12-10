@@ -218,7 +218,7 @@ class ProxyEndToEndTest {
             assertFalse(result!!.isError == true)
             val content = (result.content.first() as TextContent).text
             assertTrue(content.contains("\"enabled\":true"), content)
-            assertTrue(content.contains("1.5.0-privacy.23"), content)
+            assertTrue(content.contains("1.5.0-privacy.24"), content)
             val blocked = client.callTool("url_encode", mapOf("content" to "test"))
             assertTrue(blocked?.isError == true, "The bridge must preserve Burp's non-privacy tool gate")
         }

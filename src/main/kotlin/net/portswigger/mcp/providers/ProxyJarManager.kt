@@ -12,7 +12,7 @@ class ProxyJarManager(private val logging: Logging) {
 
     companion object {
         private const val PROXY_JAR_NAME = "mcp-privacy-proxy.jar"
-        private const val EXTRACTED_PROXY_JAR_NAME = "mcp-privacy-proxy-1.5.0-p23.jar"
+        private const val EXTRACTED_PROXY_JAR_NAME = "mcp-privacy-proxy-1.5.0-p24.jar"
     }
 
     fun getProxyJar(): Path {

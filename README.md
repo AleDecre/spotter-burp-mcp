@@ -1,6 +1,6 @@
 # Burp Suite MCP Server Extension
 
-The current extension is **1.5.0-privacy.23**. Its native selective HTTP privacy control lives in the Burp MCP tab; while enabled, only `privacy_*` tools can execute. No VSIX or campaign runner is required. This heuristic detector preserves readable text; unknown sensitive data can remain and requires local review. The older bridge examples in [mcp/README.md](mcp/README.md) describe separate optional integrations.
+The current extension is **1.5.0-privacy.24**. Its native selective HTTP privacy control lives in the Burp MCP tab; while enabled, only `privacy_*` tools can execute. No VSIX or campaign runner is required. This heuristic detector preserves readable text; unknown sensitive data can remain and requires local review. The older bridge examples in [mcp/README.md](mcp/README.md) describe separate optional integrations.
 
 ## Overview
 
@@ -29,10 +29,10 @@ Use this when Burp Suite and Claude Desktop run on the **same machine**, either 
 ### 1. Load the extension in Burp
 
 1. In Burp, open **Extensions > Installed**. If an older `burp-mcp-...-privacy` extension is listed, select it and click **Remove**.
-2. Click **Add**, choose **Java** as the type and select `burp-mcp-privacy-1.5.0-p23.jar` (from the release folder, or `build/libs/burp-mcp-all.jar` if you built it yourself).
+2. Click **Add**, choose **Java** as the type and select `burp-mcp-privacy-1.5.0-p24.jar` (from the release folder, or `build/libs/burp-mcp-all.jar` if you built it yourself).
 3. Open the **MCP** tab. Check that the server is enabled and listening on `http://127.0.0.1:9876/mcp`. Leave privacy masking enabled.
 
-The bridge `mcp-privacy-proxy-1.5.0-p23.jar` is extracted when you press a configuration button in the MCP tab (for example **Config for Claude Desktop**), not when the extension loads. It goes to:
+The bridge `mcp-privacy-proxy-1.5.0-p24.jar` is extracted when you press a configuration button in the MCP tab (for example **Config for Claude Desktop**), not when the extension loads. It goes to:
 
 | OS | Bridge folder |
 |---|---|
@@ -58,7 +58,7 @@ If you cannot use the button, write the entry by hand:
       "command": "C:\\Users\\<user>\\AppData\\Local\\Programs\\BurpSuite\\jre\\bin\\java.exe",
       "args": [
         "-jar",
-        "C:\\Users\\<user>\\AppData\\Roaming\\BurpSuite\\mcp-proxy\\mcp-privacy-proxy-1.5.0-p23.jar",
+        "C:\\Users\\<user>\\AppData\\Roaming\\BurpSuite\\mcp-proxy\\mcp-privacy-proxy-1.5.0-p24.jar",
         "--http-url",
         "http://127.0.0.1:9876/mcp"
       ]
@@ -76,7 +76,7 @@ If you cannot use the button, write the entry by hand:
       "command": "/home/<user>/BurpSuitePro/jre/bin/java",
       "args": [
         "-jar",
-        "/home/<user>/.BurpSuite/mcp-proxy/mcp-privacy-proxy-1.5.0-p23.jar",
+        "/home/<user>/.BurpSuite/mcp-proxy/mcp-privacy-proxy-1.5.0-p24.jar",
         "--http-url",
         "http://127.0.0.1:9876/mcp"
       ]
@@ -91,7 +91,7 @@ When writing it by hand, use absolute paths, because Desktop does not expand `~`
 
 1. Start Burp first, then quit Claude Desktop completely and reopen it. On Windows, also close it from the system tray icon.
 2. In a new chat, ask: *"Run only privacy_status from burp-privacy."*
-3. The reply should show `"enabled": true` and `"version": "1.5.0-privacy.23"`.
+3. The reply should show `"enabled": true` and `"version": "1.5.0-privacy.24"`.
 
 ### Troubleshooting
 
@@ -112,7 +112,7 @@ A bridge started by hand from a terminal is not a test of Desktop: Desktop start
 On some machines setup can be tedious: corporate antivirus/EDR (for example Trend Micro), VMs, WSL, Store installations of Claude Desktop or several copies of the config file can make the bridge fail without a clear message. You can let an agent with terminal access (Claude Code, Codex, or Claude Desktop with file access) on the **same machine** as Burp and the client do the work. Load the extension in Burp first, then paste this prompt:
 
 ```text
-Configure the MCP server "burp-privacy" (Burp MCP Privacy extension 1.5.0-privacy.23) for this client: [Claude Desktop / Claude Code / Codex / VS Code].
+Configure the MCP server "burp-privacy" (Burp MCP Privacy extension 1.5.0-privacy.24) for this client: [Claude Desktop / Claude Code / Codex / VS Code].
 Work only on this machine and follow these rules:
 - Do not send requests to targets and do not use any Burp tool other than privacy_status. Do not disable privacy masking.
 - Before changing a config file, show me the change and ask for confirmation; always keep a backup. Keep existing servers and preferences.
@@ -120,7 +120,7 @@ Work only on this machine and follow these rules:
 
 Steps:
 1. Detect the OS and environment (Windows, Linux, WSL, VM) and where Burp and the client run. Burp listens on http://127.0.0.1:9876/mcp unless the MCP tab shows another port.
-2. Find the bridge extracted by the extension (%APPDATA%\BurpSuite\mcp-proxy\mcp-privacy-proxy-1.5.0-p23.jar on Windows, ~/.BurpSuite/mcp-proxy/ on Linux) and Burp's Java (jre/bin/java or java.exe in Burp's install folder).
+2. Find the bridge extracted by the extension (%APPDATA%\BurpSuite\mcp-proxy\mcp-privacy-proxy-1.5.0-p24.jar on Windows, ~/.BurpSuite/mcp-proxy/ on Linux) and Burp's Java (jre/bin/java or java.exe in Burp's install folder).
 3. Find the config file the client really uses. For Claude Desktop it is the file opened by Settings > Developer > Edit Config; Store installations may use %LOCALAPPDATA%\Claude-Data\claude_<package>\claude_desktop_config.json and leave an inactive copy. If you find more than one, ask me which one Edit Config opens.
 4. Configure the client:
    - Claude Desktop: stdio entry "burp-privacy" in mcpServers, command = Burp's Java (absolute path), args = ["-jar", "<absolute bridge path>", "--http-url", "http://127.0.0.1:<port>/mcp"].
@@ -128,7 +128,7 @@ Steps:
    - Client in WSL with Burp on Windows: run Burp's Windows java.exe through /mnt/<drive>/... with the Windows path of the bridge.
 5. Tell me to fully quit the client (on Windows also from the tray) and reopen it, then check the client log (for Claude Desktop: mcp-server-burp-privacy.log in Claude's logs folder).
 6. If the log shows "Unable to establish loopback connection" or "SocketException: Invalid argument: connect", antivirus or a policy probably blocks local sockets in %TEMP%: add "env": {"BURP_MCP_IPC_DIR": "<allowed local folder outside the user profile>"} to the entry, create the folder and have me restart the client.
-7. Verify only with privacy_status from burp-privacy: enabled true and version 1.5.0-privacy.23. Starting the bridge by hand from a terminal does not prove the client works.
+7. Verify only with privacy_status from burp-privacy: enabled true and version 1.5.0-privacy.24. Starting the bridge by hand from a terminal does not prove the client works.
 8. Summarize what you changed, where the backups are and how to undo the changes.
 ```
 
