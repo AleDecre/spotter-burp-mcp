@@ -13,7 +13,7 @@ The Apache License 2.0 text is in [licenses/Apache-2.0.txt](licenses/Apache-2.0.
 | Typesafe Config (Lightbend) | 1.4.9 | Apache-2.0 |
 | kotlin-logging (oshai) | 8.0.4 | Apache-2.0 |
 | Jetty ALPN API (Eclipse) | 1.1.3.v20160715 | Apache-2.0 or EPL-1.0 (used under Apache-2.0) |
-| MCP Kotlin SDK (Model Context Protocol) | 0.16.0 | MIT — https://github.com/modelcontextprotocol/kotlin-sdk/blob/main/LICENSE |
+| MCP Kotlin SDK (Model Context Protocol) | 0.16.0 | MIT and Apache-2.0 (the project is moving from MIT to Apache-2.0) — [licenses/mcp-kotlin-sdk-LICENSE.txt](licenses/mcp-kotlin-sdk-LICENSE.txt), the project's LICENSE file at tag 0.16.0 |
 | SLF4J API (QOS.ch) | 2.0.18 | MIT — [licenses/slf4j-MIT.txt](licenses/slf4j-MIT.txt) |
 
 The bridge jar (`mcp-privacy-proxy`) bundles only the Kotlin standard library and kotlinx.serialization.

@@ -89,7 +89,7 @@ private const val LISTING = "Output is compact text: a header line ([source: N r
     "Optional filters, combined with AND: method (\"POST\" or \"GET,PUT\"), status (\"200\", \"4xx\", \"500-599\", \"none\" = no response; comma-separated), " +
     "type (comma-separated categories), inScopeOnly, pathContains (case-insensitive) or pathRegex (Java regex, case-insensitive) on the masked path and query, " +
     "contentContains (2–200 characters, case-insensitive) on the masked request and response; with contentContains each row is followed by a match line with short context. " +
-    "Organizer and Proxy rows with a note end with note=<state>: vuln-alta, vuln-media, vuln-bassa, vuln-info, non-vuln, dubbio, mcp (MCP note without verdict) or user (written in Burp); read it with privacy_read_note. " +
+    "Organizer and Proxy rows with a note end with note=<state>: vuln-high, vuln-medium, vuln-low, vuln-info, not-vuln, inconclusive, mcp (MCP note without verdict) or user (written in Burp); read it with privacy_read_note. " +
     "Filters only ever see masked text or metadata, never original values. offset is a position in the source, not a row number: always continue with the next offset from the header. " +
     "Path filters mask at most $SCAN_MASKED and contentContains at most $SCAN_CONTENT exchanges per call, so a page can hold fewer rows than count while more remain (scan limit reached)."
 internal val RESPONSE_TYPES = listOf("json", "html", "script", "css", "xml", "image", "font", "form", "text", "other", "none")
@@ -238,14 +238,16 @@ internal fun compareText(firstId: String, first: String, secondId: String, secon
 /** Verdict colours in Organizer: red = vulnerable, green = not vulnerable, yellow = inconclusive. */
 internal val VERDICT_COLORS = mapOf("vuln" to burp.api.montoya.core.HighlightColor.RED, "not_vuln" to burp.api.montoya.core.HighlightColor.GREEN,
     "inconclusive" to burp.api.montoya.core.HighlightColor.YELLOW)
-private val SEVERITY_LABELS = mapOf("high" to "ALTA", "medium" to "MEDIA", "low" to "BASSA", "info" to "INFO")
+private val SEVERITY_LABELS = mapOf("high" to "HIGH", "medium" to "MEDIUM", "low" to "LOW", "info" to "INFO")
+/** Tags written by earlier builds (Italian), still recognised so existing notes keep their state. */
+private val LEGACY_SEVERITY_LABELS = mapOf("ALTA" to "high", "MEDIA" to "medium", "BASSA" to "low")
 
-/** Organizer note readable at a glance: `[VULN ALTA] label — detail`, `[NON VULN] label — reason`, `[DUBBIO] label — reason`. */
+/** Organizer note readable at a glance: `[VULN HIGH] label — detail`, `[NOT VULN] label — reason`, `[INCONCLUSIVE] label — reason`. */
 internal fun verdictNote(verdict: String, severity: String?, label: String, detail: String?): String {
     val tag = when (verdict) {
         "vuln" -> "VULN" + (severity?.let { " " + (SEVERITY_LABELS[it] ?: throw net.portswigger.mcp.privacy.PrivacyException("severity must be high, medium, low or info")) } ?: "")
-        "not_vuln" -> "NON VULN"
-        "inconclusive" -> "DUBBIO"
+        "not_vuln" -> "NOT VULN"
+        "inconclusive" -> "INCONCLUSIVE"
         else -> throw net.portswigger.mcp.privacy.PrivacyException("verdict must be vuln, not_vuln or inconclusive")
     }
     if (severity != null && verdict != "vuln") throw net.portswigger.mcp.privacy.PrivacyException("severity applies only to verdict vuln")
@@ -253,17 +255,19 @@ internal fun verdictNote(verdict: String, severity: String?, label: String, deta
 }
 
 /**
- * Closed-vocabulary state of a note, for listings: vuln-alta/-media/-bassa/-info, vuln, non-vuln, dubbio, mcp (an MCP
- * note without verdict) or user (any other note). The text itself is never shown in a listing.
+ * Closed-vocabulary state of a note, for listings: vuln-high/-medium/-low/-info, vuln, not-vuln, inconclusive, mcp (an
+ * MCP note without verdict) or user (any other note). The text itself is never shown in a listing. Notes written by
+ * earlier builds with Italian tags map to the same states.
  */
 internal fun noteTag(note: String?): String? {
     val n = note?.trim().orEmpty()
     if (n.isEmpty()) return null
-    SEVERITY_LABELS.values.forEach { if (n.startsWith("[VULN $it]")) return "vuln-" + it.lowercase() }
+    SEVERITY_LABELS.forEach { (severity, label) -> if (n.startsWith("[VULN $label]")) return "vuln-$severity" }
+    LEGACY_SEVERITY_LABELS.forEach { (label, severity) -> if (n.startsWith("[VULN $label]")) return "vuln-$severity" }
     return when {
         n.startsWith("[VULN]") -> "vuln"
-        n.startsWith("[NON VULN]") -> "non-vuln"
-        n.startsWith("[DUBBIO]") -> "dubbio"
+        n.startsWith("[NOT VULN]") || n.startsWith("[NON VULN]") -> "not-vuln"
+        n.startsWith("[INCONCLUSIVE]") || n.startsWith("[DUBBIO]") -> "inconclusive"
         n.startsWith("MCP") -> "mcp"
         else -> "user"
     }
@@ -798,7 +802,7 @@ fun Server.registerPrivacyTools(api: MontoyaApi, config: McpConfig) {
         if (since == null) activityCursor = now
         out.toString()
     }
-    mcpTool<PrivacyCoverage>("Test coverage of one origin (reference = any evidence of it), from Proxy history (last 20000 requests) and Organizer: one line per endpoint (identifier-like path segments grouped as {id}, static files skipped) as reference method path requests tests verdicts, most requested first. tests counts Organizer items of the endpoint; verdicts counts their note states (vuln-alta…, non-vuln, dubbio, mcp, user). untestedOnly=true lists only endpoints without any verdict. Use it to see what is left to test and to avoid repeating tests.") {
+    mcpTool<PrivacyCoverage>("Test coverage of one origin (reference = any evidence of it), from Proxy history (last 20000 requests) and Organizer: one line per endpoint (identifier-like path segments grouped as {id}, static files skipped) as reference method path requests tests verdicts, most requested first. tests counts Organizer items of the endpoint; verdicts counts their note states (vuln-high…, not-vuln, inconclusive, mcp, user). untestedOnly=true lists only endpoints without any verdict. Use it to see what is left to test and to avoid repeating tests.") {
         permission("proxy")
         if (offset < 0 || count !in 1..100) throw PrivacyException("Invalid offset or count (1–100)")
         val origin = session.resolve(reference).origin
