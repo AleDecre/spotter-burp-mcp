@@ -1,4 +1,10 @@
 .gradle
+.gradle-local/
+.build-jdk/
+.node-build/
+integrations/*.local.json
+integrations/*.local.toml
+vscode-extension/runner/
 build/
 !gradle/wrapper/gradle-wrapper.jar
 !**/src/main/**/build/

@@ -7,12 +7,12 @@ import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import kotlin.io.path.exists
-import kotlin.io.path.readText
 
 class ProxyJarManager(private val logging: Logging) {
 
     companion object {
-        private const val PROXY_JAR_NAME = "mcp-proxy-all.jar"
+        private const val PROXY_JAR_NAME = "mcp-privacy-proxy.jar"
+        private const val EXTRACTED_PROXY_JAR_NAME = "mcp-privacy-proxy-1.5.0-p23.jar"
     }
 
     fun getProxyJar(): Path {
@@ -30,21 +30,20 @@ class ProxyJarManager(private val logging: Logging) {
         val resourceStream = javaClass.classLoader.getResourceAsStream(PROXY_JAR_NAME)
             ?: throw RuntimeException("Could not find $PROXY_JAR_NAME in extension resources")
 
-        val digest = MessageDigest.getInstance("SHA-256")
-        val resourceBytes = resourceStream.readAllBytes()
-        val resourceHash = digest.digest(resourceBytes).joinToString("") { "%02x".format(it) }
+        val resourceBytes = resourceStream.use { it.readAllBytes() }
+        val resourceHash = sha256(resourceBytes)
 
-        val needsExtraction =
-            !proxyJarPath.exists() || !versionFilePath.exists() || versionFilePath.readText().trim() != resourceHash
+        // Compare the extracted file itself: a shared .version file can be missing or belong to another
+        // build, and on Windows a running bridge keeps its JAR locked, so never rewrite identical bytes.
+        val needsExtraction = !proxyJarPath.exists() || sha256(Files.readAllBytes(proxyJarPath)) != resourceHash
 
         if (needsExtraction) {
+            var tempFile: Path? = null
             try {
-                val tempFile = Files.createTempFile(proxyJarPath.parent, "temp-", ".jar")
+                tempFile = Files.createTempFile(proxyJarPath.parent, "temp-", ".jar")
                 Files.write(tempFile, resourceBytes)
-
                 Files.move(tempFile, proxyJarPath, StandardCopyOption.REPLACE_EXISTING)
-
-                Files.writeString(versionFilePath, resourceHash)
+                tempFile = null
 
                 if (!System.getProperty("os.name").lowercase().contains("win")) {
                     proxyJarPath.toFile().setExecutable(true)
@@ -52,12 +51,19 @@ class ProxyJarManager(private val logging: Logging) {
 
                 logging.logToOutput("Extracted proxy jar to: $proxyJarPath")
             } catch (e: IOException) {
-                throw RuntimeException("Failed to extract proxy jar to: $proxyJarPath", e)
+                throw RuntimeException("Failed to extract proxy jar to: $proxyJarPath. " +
+                    "If an MCP client (for example Claude Desktop) is running this bridge, quit it and try again.", e)
+            } finally {
+                tempFile?.let { runCatching { Files.deleteIfExists(it) } }
             }
         }
+        runCatching { Files.writeString(versionFilePath, resourceHash) }
 
         return proxyJarPath
     }
+
+    private fun sha256(bytes: ByteArray) =
+        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
     private fun getBurpProxyJarPath(): Path {
         val os = System.getProperty("os.name").lowercase()
@@ -70,6 +76,6 @@ class ProxyJarManager(private val logging: Logging) {
             else -> throw RuntimeException("Unsupported OS: $os")
         }
 
-        return basePath.resolve(PROXY_JAR_NAME)
+        return basePath.resolve(EXTRACTED_PROXY_JAR_NAME)
     }
 }

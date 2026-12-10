@@ -96,14 +96,21 @@ object HttpRequestSecurity {
     suspend fun checkHttpRequestPermission(
         hostname: String, port: Int, config: McpConfig, requestContent: String? = null, api: MontoyaApi? = null
     ): Boolean {
+        val event = config.activity.begin("local_http_authorization")
         if (!config.requireHttpRequestApproval) {
+            config.activity.finish(event, "POLICY_DISABLED")
             return true
         }
 
         if (isAutoApproved(hostname, port, config)) {
+            config.activity.finish(event, "AUTO_APPROVED")
             return true
         }
 
-        return approvalHandler.requestApproval(hostname, port, config, requestContent, api)
+        return try {
+            val allowed = approvalHandler.requestApproval(hostname, port, config, requestContent, api)
+            config.activity.finish(event, if (allowed) "APPROVED" else "DENIED")
+            allowed
+        } catch (e: Exception) { config.activity.finish(event, "INTERRUPTED"); throw e }
     }
 }

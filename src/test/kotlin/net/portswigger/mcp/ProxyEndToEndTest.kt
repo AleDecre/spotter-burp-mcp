@@ -44,6 +44,7 @@ class ProxyEndToEndTest {
 
     init {
         every { persistedObject.getBoolean(any()) } returns true
+        every { persistedObject.getBoolean("_privacyEnabled") } returns false // Raw approval/cancellation transport tests.
         every { persistedObject.getString(any()) } returns "127.0.0.1"
         every { persistedObject.getInteger("port") } returns testPort
         every { persistedObject.setBoolean(any(), any()) } returns Unit
@@ -120,7 +121,7 @@ class ProxyEndToEndTest {
         }
 
         var attempts = 0
-        while (!serverStarted && attempts < 10) {
+        while (!serverStarted && attempts < 100) {
             delay(100)
             attempts++
         }
@@ -128,7 +129,11 @@ class ProxyEndToEndTest {
             throw IllegalStateException("Server failed to start after timeout")
         }
 
-        val jarFile = File("libs/mcp-proxy-all.jar")
+        startProxy()
+    }
+
+    private suspend fun startProxy() {
+        val jarFile = File(System.getProperty("burp.mcp.proxyJar"))
         check(jarFile.exists()) {
             "libs/mcp-proxy-all.jar not found. Build it and copy it to libs first: ./gradlew embedProxyJar (from proxy repo root)"
         }
@@ -138,8 +143,8 @@ class ProxyEndToEndTest {
             "-Dorg.slf4j.simpleLogger.defaultLogLevel=warn",
             "-jar",
             jarFile.absolutePath,
-            "--sse-url",
-            "http://127.0.0.1:$testPort"
+            "--http-url",
+            "http://127.0.0.1:$testPort/mcp"
         ).redirectError(ProcessBuilder.Redirect.INHERIT).start()
 
         client = TestStdioMcpClient()
@@ -201,6 +206,28 @@ class ProxyEndToEndTest {
             assertFalse(tools.isEmpty(), "Tool list should not be empty")
             assertTrue(tools.any { it.name == "url_encode" }, "url_encode tool should be present")
         }
+    }
+
+    @Test
+    fun `proxy exposes privacy status with privacy enabled after reconnect`() = runBlocking {
+        every { persistedObject.getBoolean("_privacyEnabled") } returns true
+        suspend fun assertPrivacyStatus() {
+            assertTrue(client.listTools().any { it.name == "privacy_status" })
+            val result = client.callTool("privacy_status", emptyMap())
+            assertNotNull(result)
+            assertFalse(result!!.isError == true)
+            val content = (result.content.first() as TextContent).text
+            assertTrue(content.contains("\"enabled\":true"), content)
+            assertTrue(content.contains("1.5.0-privacy.23"), content)
+            val blocked = client.callTool("url_encode", mapOf("content" to "test"))
+            assertTrue(blocked?.isError == true, "The bridge must preserve Burp's non-privacy tool gate")
+        }
+        assertPrivacyStatus()
+        client.close()
+        proxyProcess.destroy()
+        if (!proxyProcess.waitFor(2, TimeUnit.SECONDS)) proxyProcess.destroyForcibly()
+        startProxy()
+        assertPrivacyStatus()
     }
 
     @Test

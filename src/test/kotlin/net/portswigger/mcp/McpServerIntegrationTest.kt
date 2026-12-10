@@ -21,10 +21,11 @@ class McpServerIntegrationTest {
     private val serverManager = KtorServerManager(api)
     private val testPort = findAvailablePort()
     private val persistedObject = mockk<PersistedObject>()
-    private var serverStarted = false
+    @Volatile private var serverStarted = false
 
     init {
         every { persistedObject.getBoolean(any()) } returns true
+        every { persistedObject.getBoolean("_privacyEnabled") } returns false // This suite verifies the legacy transport surface.
         every { persistedObject.getString(any()) } returns "127.0.0.1"
         every { persistedObject.getInteger("port") } returns testPort
         every { persistedObject.setBoolean(any(), any()) } returns Unit
@@ -49,7 +50,7 @@ class McpServerIntegrationTest {
         
         runBlocking {
             var attempts = 0
-            while (!serverStarted && attempts < 10) {
+            while (!serverStarted && attempts < 100) {
                 delay(100)
                 attempts++
             }

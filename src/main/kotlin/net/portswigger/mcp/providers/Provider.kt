@@ -33,27 +33,11 @@ class ClaudeDesktopProvider(private val logging: Logging, private val proxyJarMa
         "Install to $name?\nThis will create an entry within $name's MCP configuration file ($claudeConfigFileName)"
 
     override fun install(config: McpConfig): String {
-        val proxyJarFile = proxyJarManager.getProxyJar()
-
+        val generated = configuration(config)
         val path = configFilePath() ?: error("Could not find Claude config path")
         val content = Json.parseToJsonElement(path.readText()).jsonObject.toMutableMap()
-
-        val javaPath = javaPath()
-        logging.logToOutput("Using Java from: $javaPath")
-
-        val sseUrl = "http://${config.host}:${config.port}"
-        val burpServerConfig = buildJsonObject {
-            put("command", JsonPrimitive(javaPath))
-            put("args", buildJsonArray {
-                add(JsonPrimitive("-jar"))
-                add(JsonPrimitive(proxyJarFile.toString()))
-                add(JsonPrimitive("--sse-url"))
-                add(JsonPrimitive(sseUrl))
-            })
-        }
-
         val mcpServers = content["mcpServers"]?.jsonObject?.toMutableMap() ?: mutableMapOf()
-        mcpServers[serverName] = burpServerConfig
+        mcpServers[serverName] = generated.getValue("mcpServers").jsonObject.getValue(serverName)
         content["mcpServers"] = JsonObject(mcpServers)
 
         val json = Json {
@@ -64,7 +48,35 @@ class ClaudeDesktopProvider(private val logging: Logging, private val proxyJarMa
 
         logging.logToOutput("Installed Burp MCP Server to Claude Desktop config")
 
-        return "Installation successful. Please restart $name if it is currently running."
+        return "Installation successful. Configuration: $path. Please fully quit and restart $name if it is currently running."
+    }
+
+    internal fun configuration(config: McpConfig): JsonObject {
+        val proxyJarFile = proxyJarManager.getProxyJar()
+        return buildJsonObject {
+            putJsonObject("mcpServers") {
+                putJsonObject(serverName) {
+                    put("command", javaPath())
+                    putJsonArray("args") {
+                        add("-jar")
+                        add(proxyJarFile.toString())
+                        add("--sse-url")
+                        add("http://${config.host}:${config.port}")
+                    }
+                }
+            }
+        }
+    }
+
+    fun exportConfig(config: McpConfig, destination: Path): String {
+        val json = Json { prettyPrint = true }
+        destination.writeText(json.encodeToString(JsonObject.serializer(), configuration(config)))
+        return "Exported to: $destination. " +
+            "In Claude Desktop open Settings > Developer > Edit Config. " +
+            "Merge mcpServers.burp from this export into that file; preserve existing preferences and other servers. " +
+            "Do not replace the whole existing configuration. " +
+            "The Java and proxy paths refer to this machine and operating system. " +
+            "Keep Burp running, then fully quit and restart Claude Desktop."
     }
 
     private fun configFilePath(): Path? {
@@ -97,6 +109,15 @@ class ClaudeDesktopProvider(private val logging: Logging, private val proxyJarMa
     internal fun windowsCandidatePaths(home: String): List<Path> {
         val traditional = Path.of(home, "AppData", "Roaming", "Claude")
 
+        // Newer Desktop installs relocate their active profile here, leaving the Store
+        // LocalCache directory behind. Prefer an existing relocated configuration.
+        val relocatedRoot = Path.of(home, "AppData", "Local", "Claude-Data")
+        val relocatedPaths = if (relocatedRoot.exists()) {
+            relocatedRoot.listDirectoryEntries().filter {
+                it.isDirectory() && it.name.startsWith("claude_") && it.resolve(claudeConfigFileName).exists()
+            }.sortedBy { it.toString() }
+        } else emptyList()
+
         // Windows Store installs place config under a package directory with a random suffix:
         // AppData\Local\Packages\Claude_<suffix>\LocalCache\Roaming\Claude
         val packagesDir = Path.of(home, "AppData", "Local", "Packages")
@@ -108,7 +129,7 @@ class ClaudeDesktopProvider(private val logging: Logging, private val proxyJarMa
             emptyList()
         }
 
-        return listOf(traditional) + storePaths
+        return relocatedPaths + listOf(traditional) + storePaths
     }
 
     private fun createDefaultConfig(path: Path): Boolean {
