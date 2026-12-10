@@ -1,3 +1,4 @@
+// Modified by the Spotter fork, 2026 (GPL-3.0 section 5a); see NOTICE.
 package net.portswigger.mcp
 
 import burp.api.montoya.MontoyaApi
@@ -39,12 +40,14 @@ class KtorServerManager(private val api: MontoyaApi) : ServerManager {
                 server = null
 
                 val mcpServer = Server(
-                    serverInfo = Implementation("burp-suite", "1.1.2"), options = ServerOptions(
+                    Implementation("spotter-burp-mcp", BuildInfo.version), ServerOptions(
                         capabilities = ServerCapabilities(
                             tools = ServerCapabilities.Tools(listChanged = false)
                         )
-                    )
+                    ),
+                    { net.portswigger.mcp.tools.serverInstructions(config) }
                 )
+                ClientActivity.clients = { mcpServer.sessions.values.mapNotNull { it.clientVersion?.name } }
 
                 server = embeddedServer(Netty, port = config.port, host = config.host) {
                     install(CORS) {

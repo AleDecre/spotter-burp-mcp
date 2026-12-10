@@ -1,3 +1,4 @@
+// Modified by the Spotter fork, 2026 (GPL-3.0 section 5a); see NOTICE.
 package net.portswigger.mcp.config
 
 import burp.api.montoya.logging.Logging
@@ -6,10 +7,11 @@ import java.lang.ref.WeakReference
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
+import net.portswigger.mcp.privacy.PrivacySession
 
 private const val TARGET_SEPARATOR = "\n"
 
-class McpConfig(storage: PersistedObject, private val logging: Logging) {
+class McpConfig(private val storage: PersistedObject, private val logging: Logging) {
 
     var enabled by storage.boolean(true)
     var configEditingTooling by storage.boolean(false)
@@ -49,6 +51,56 @@ class McpConfig(storage: PersistedObject, private val logging: Logging) {
         }
 
     var filterConfigCredentials by storage.boolean(true)
+    var privacySession = PrivacySession(); private set
+    var activity = net.portswigger.mcp.privacy.LocalActivity(); private set
+    var privateTraffic = net.portswigger.mcp.privacy.PrivateTraffic(); private set
+    private var projectPrivacy: net.portswigger.mcp.privacy.PrivacyProjectStore? = null
+    private var _privacyEnabled by storage.boolean(true)
+    var privacyEnabled: Boolean
+        get() = _privacyEnabled
+        set(value) {
+            if (_privacyEnabled != value) { _privacyEnabled = value; resetPrivacyState() }
+        }
+    private var _privacySequentialIds by storage.boolean(true)
+    /** Numbers of fields recognised as auto-increment identifiers (userId=4711) stay readable for the agent. */
+    var privacySequentialIds: Boolean
+        get() = _privacySequentialIds
+        set(value) { _privacySequentialIds = value; privacySession.revealSequentialIds = value }
+    /** A storage that cannot answer (first run, restricted project) means the default: readable. */
+    private fun applySequentialIds() { privacySession.revealSequentialIds = runCatching { _privacySequentialIds }.getOrDefault(true) }
+    init { applySequentialIds() }
+    var privacyTerms by storage.string("")
+    fun sensitiveTerms(): List<String> = privacyTerms.lines().map(String::trim).filter(String::isNotEmpty).distinct()
+    /** Values kept readable. Changing it does not reset the session: existing placeholders stay valid. */
+    var privacyAllowlist by storage.string("")
+    @Volatile private var parsedAllowlist: Pair<String, net.portswigger.mcp.privacy.PrivacyAllowlist>? = null
+    fun allowlist(): net.portswigger.mcp.privacy.PrivacyAllowlist {
+        val text = privacyAllowlist
+        parsedAllowlist?.let { if (it.first == text) return it.second }
+        // A stored rule that no longer parses must not silently unmask anything.
+        val parsed = runCatching { net.portswigger.mcp.privacy.PrivacyAllowlist.parse(text) }
+            .getOrElse { throw net.portswigger.mcp.privacy.PrivacyException("Privacy allowlist is invalid; fix it in the HTTP privacy tab") }
+        parsedAllowlist = text to parsed
+        return parsed
+    }
+    /** Appends one rule (for example from the local mapping view). Returns false when already present. */
+    @Synchronized fun addAllowlistRule(rule: String): Boolean {
+        val lines = privacyAllowlist.lines().map(String::trim).filter(String::isNotEmpty)
+        if (rule in lines) return false
+        val next = (lines + rule).joinToString("\n")
+        net.portswigger.mcp.privacy.PrivacyAllowlist.parse(next)
+        privacyAllowlist = next
+        return true
+    }
+
+    /** Key ID whose recovery key the user has displayed (and presumably saved); drives the header reminder. */
+    var recoveryKeyShownFor by storage.string("")
+
+    /** Settings of privacy plugins, saved with the project. Set only from the Burp UI; never exposed through a tool. */
+    fun pluginSetting(plugin: String, key: String): String? = storage.getString("plugin.$plugin.$key")
+    fun setPluginSetting(plugin: String, key: String, value: String?) {
+        if (value == null) storage.deleteString("plugin.$plugin.$key") else storage.setString("plugin.$plugin.$key", value)
+    }
 
     private var _autoApproveTargets by storage.stringList("")
     private val targetsChangeListeners = CopyOnWriteArrayList<ListenerRegistration>()
@@ -152,7 +204,65 @@ class McpConfig(storage: PersistedObject, private val logging: Logging) {
         listenerList.removeAll(staleListeners)
     }
 
+    /** Placeholder keys remembered on this machine; set before [enableProjectPersistence]. Null in tests. */
+    var keyStore: net.portswigger.mcp.privacy.PrivacyKeyStore? = null
+
+    fun enableProjectPersistence(automatic: Boolean = true) {
+        check(projectPrivacy == null)
+        val store = net.portswigger.mcp.privacy.PrivacyProjectStore(storage, logging) {
+            synchronized(privacySession) {
+                net.portswigger.mcp.privacy.PrivacyProjectState(session = privacySession.snapshot(), traffic = privateTraffic.snapshot(), activity = activity.persistentState())
+            }
+        }
+        projectPrivacy = store
+        // If this project's saved map is missing or unreadable, reuse the key it used on this machine:
+        // values then get back the placeholders the client already knows.
+        val machineKey = runCatching { keyStore?.currentProjectKey() }.getOrNull()
+        var restored = false
+        store.load()?.let { state ->
+            try {
+                val restoredSession = PrivacySession.fromState(state.session, machineKey)
+                val restoredTraffic = net.portswigger.mcp.privacy.PrivateTraffic.fromState(state.traffic)
+                val restoredActivity = net.portswigger.mcp.privacy.LocalActivity.fromState(state.activity)
+                privacySession = restoredSession; privateTraffic = restoredTraffic; activity = restoredActivity
+                restored = true
+            } catch (e: Exception) { store.markReadFailure() }
+        }
+        if (!restored && machineKey != null) privacySession = PrivacySession(machineKey)
+        privacySession.onChange = store::changed; privateTraffic.onChange = store::changed; activity.onChange = store::changed
+        applySequentialIds()
+        rememberPrivacyKey()
+        if (!store.readFailed) store.changed()
+        if (automatic) store.start()
+    }
+    private fun rememberPrivacyKey() {
+        runCatching { keyStore?.remember(privacySession.key()) }.onFailure { logging.logToError("Placeholder key could not be remembered in Burp user preferences") }
+    }
+    /** Replaces the placeholder key (restore after a lost project, or rotation). Starts a new privacy session. */
+    fun changePrivacyKey(key: net.portswigger.mcp.privacy.PrivacyKey) = resetPrivacyState(key)
+    fun assertPrivacyStateReady() {
+        if (projectPrivacy?.closed == true) throw net.portswigger.mcp.privacy.PrivacyException("Privacy project store is closed")
+        if (projectPrivacy?.readFailed == true) throw net.portswigger.mcp.privacy.PrivacyException("Saved privacy state could not be restored; inspect Burp locally before resetting")
+    }
+    fun flushPrivacyState() { projectPrivacy?.flush() }
+    fun privacyPersistenceStatus(): String = when {
+        projectPrivacy == null -> "Project persistence: not attached"
+        projectPrivacy!!.closed -> "Project persistence: closed"
+        projectPrivacy!!.readFailed -> "Project persistence: restore failed; saved state retained. Explicit reset required."
+        projectPrivacy!!.writeFailed -> "Project persistence: checkpoint failed; retry before closing."
+        else -> "Project persistence: active (automatic checkpoints and save on unload)"
+    }
+    /** New privacy session. Without [newKey] the placeholder key is kept, so values keep their placeholders. */
+    fun resetPrivacyState(newKey: net.portswigger.mcp.privacy.PrivacyKey? = null) {
+        projectPrivacy?.discardSavedFailure()
+        privacySession.reset(newKey); privateTraffic.clear(); activity.clear()
+        rememberPrivacyKey()
+        flushPrivacyState()
+    }
     fun cleanup() {
+        projectPrivacy?.close()
+        privacySession.onChange = {}; privateTraffic.onChange = {}; activity.onChange = {}
+        privacySession.reset(); privateTraffic.clear(); activity.clear()
         targetsChangeListeners.clear()
         dataAccessChangeListeners.clear()
     }

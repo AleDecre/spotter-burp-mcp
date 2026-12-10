@@ -1,3 +1,4 @@
+// Modified by the Spotter fork, 2026 (GPL-3.0 section 5a); see NOTICE.
 package net.portswigger.mcp.config.components
 
 import net.portswigger.mcp.config.*
@@ -37,10 +38,10 @@ class AutoApproveTargetsPanel(private val config: McpConfig) : JPanel() {
     }
 
     private fun buildPanel() {
-        add(Design.createSectionLabel("Auto-Approved HTTP Targets"))
+        add(Design.createSectionLabel("Destinations allowed without confirmation"))
         add(Box.createVerticalStrut(Design.Spacing.MD))
 
-        val descLabel = JLabel("Specify domains and hosts that can be accessed without approval.").apply {
+        val descLabel = JLabel("HTTP replays and Scanner audits to these hosts skip confirmation. Local staging sends no traffic.").apply {
             alignmentX = LEFT_ALIGNMENT
             font = Design.Typography.bodyMedium
             foreground = Design.Colors.onSurfaceVariant

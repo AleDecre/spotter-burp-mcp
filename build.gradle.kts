@@ -1,11 +1,12 @@
+// Modified by the Spotter fork, 2026 (GPL-3.0 section 5a); see NOTICE.
 import java.time.Instant
 
 abstract class EmbedProxyJarTask : DefaultTask() {
     @get:InputFile
     abstract val shadowJarFile: RegularFileProperty
 
-    @get:InputDirectory
-    abstract val projectDir: DirectoryProperty
+    @get:InputFile
+    abstract val proxyJarFile: RegularFileProperty
 
     @get:Inject
     abstract val execOperations: ExecOperations
@@ -13,15 +14,15 @@ abstract class EmbedProxyJarTask : DefaultTask() {
     @TaskAction
     fun embedJar() {
         val shadowJar = shadowJarFile.get().asFile
-        val libsDir = projectDir.dir("libs").get().asFile
-        val proxyJarFile = File(libsDir, "mcp-proxy-all.jar")
+        val proxyJarFile = this.proxyJarFile.get().asFile
+        val libsDir = proxyJarFile.parentFile
 
         if (!proxyJarFile.exists()) {
             throw GradleException("Proxy JAR not found at: ${proxyJarFile.absolutePath}")
         }
 
         execOperations.exec {
-            workingDir(projectDir.get().asFile)
+            workingDir(libsDir)
             commandLine("jar", "uf", shadowJar.absolutePath, "-C", libsDir.absolutePath, proxyJarFile.name)
         }
 
@@ -79,7 +80,36 @@ application {
 }
 
 tasks {
+    // Single source of the version: gradle.properties -> resource read by BuildInfo.
+    processResources {
+        val v = project.version.toString()
+        inputs.property("version", v)
+        filesMatching("burp-mcp-version.properties") { expand("version" to v) }
+    }
+
+    // GPL notice, license texts and third-party notices travel inside every distributed jar.
+    val legalFiles = copySpec {
+        from(rootDir) { include("LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md", "licenses/**") }
+        into("META-INF/burp-mcp-privacy")
+    }
+
+    val privacyProxyJar = register<Jar>("privacyProxyJar") {
+        dependsOn(classes)
+        archiveFileName.set("mcp-privacy-proxy.jar")
+        destinationDirectory.set(layout.buildDirectory.dir("libs"))
+        with(legalFiles)
+        from(sourceSets.main.get().output) { include("net/portswigger/mcp/bridge/**") }
+        from({ configurations.runtimeClasspath.get().filter {
+            it.name.startsWith("kotlin-stdlib") || it.name.startsWith("kotlinx-serialization")
+        }.map { zipTree(it) } })
+        duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+        exclude("META-INF/*.SF", "META-INF/*.RSA", "META-INF/*.DSA", "module-info.class")
+        manifest { attributes("Main-Class" to "net.portswigger.mcp.bridge.HttpStdioBridgeKt") }
+    }
+
     test {
+        dependsOn(privacyProxyJar)
+        systemProperty("burp.mcp.proxyJar", privacyProxyJar.get().archiveFile.get().asFile.absolutePath)
         useJUnitPlatform()
         systemProperty("file.encoding", "UTF-8")
 
@@ -98,13 +128,14 @@ tasks {
     shadowJar {
         archiveClassifier.set("")
         mergeServiceFiles()
+        with(legalFiles)
 
         manifest {
             attributes(
                 mapOf(
                     "Implementation-Title" to project.name,
                     "Implementation-Version" to project.version,
-                    "Implementation-Vendor" to "PortSwigger",
+                    "Implementation-Vendor" to "Spotter contributors",
                     "Built-By" to System.getProperty("user.name"),
                     "Built-Date" to Instant.now().toString(),
                     "Built-JDK" to "${System.getProperty("java.version")} (${System.getProperty("java.vendor")} ${
@@ -131,9 +162,9 @@ tasks {
     register<EmbedProxyJarTask>("embedProxyJar") {
         group = "build"
         description = "Embeds the MCP proxy JAR into the shadow JAR"
-        dependsOn(shadowJar)
+        dependsOn(shadowJar, privacyProxyJar)
         shadowJarFile.set(shadowJar.flatMap { it.archiveFile })
-        projectDir.set(layout.projectDirectory)
+        proxyJarFile.set(privacyProxyJar.flatMap { it.archiveFile })
     }
 
     build {
