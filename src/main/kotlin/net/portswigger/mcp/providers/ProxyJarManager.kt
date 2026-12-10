@@ -12,11 +12,21 @@ class ProxyJarManager(private val logging: Logging) {
 
     companion object {
         private const val PROXY_JAR_NAME = "mcp-privacy-proxy.jar"
-        private const val EXTRACTED_PROXY_JAR_NAME = "mcp-privacy-proxy-1.5.0-p24.jar"
+        /** Extracted bridges are named by content, so a client config stays valid across extension updates that keep the same bridge. */
+        internal fun extractedName(sha256: String) = "mcp-privacy-proxy-${sha256.take(12)}.jar"
+        internal val EXTRACTED_NAME = Regex("mcp-privacy-proxy-[0-9A-Za-z.-]+\\.jar")
     }
 
+    /** Folder of extracted bridges (an existing client entry pointing here belongs to this extension). */
+    fun proxyDirectory(): Path = getBurpProxyJarPath("x").parent
+
     fun getProxyJar(): Path {
-        val proxyJarPath = getBurpProxyJarPath()
+        val resourceStream = javaClass.classLoader.getResourceAsStream(PROXY_JAR_NAME)
+            ?: throw RuntimeException("Could not find $PROXY_JAR_NAME in extension resources")
+
+        val resourceBytes = resourceStream.use { it.readAllBytes() }
+        val resourceHash = sha256(resourceBytes)
+        val proxyJarPath = getBurpProxyJarPath(extractedName(resourceHash))
         val versionFilePath = proxyJarPath.resolveSibling("$PROXY_JAR_NAME.version")
 
         if (!proxyJarPath.parent.exists()) {
@@ -26,12 +36,6 @@ class ProxyJarManager(private val logging: Logging) {
                 throw RuntimeException("Failed to create directory: ${proxyJarPath.parent}", e)
             }
         }
-
-        val resourceStream = javaClass.classLoader.getResourceAsStream(PROXY_JAR_NAME)
-            ?: throw RuntimeException("Could not find $PROXY_JAR_NAME in extension resources")
-
-        val resourceBytes = resourceStream.use { it.readAllBytes() }
-        val resourceHash = sha256(resourceBytes)
 
         // Compare the extracted file itself: a shared .version file can be missing or belong to another
         // build, and on Windows a running bridge keeps its JAR locked, so never rewrite identical bytes.
@@ -65,7 +69,7 @@ class ProxyJarManager(private val logging: Logging) {
     private fun sha256(bytes: ByteArray) =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
-    private fun getBurpProxyJarPath(): Path {
+    private fun getBurpProxyJarPath(fileName: String): Path {
         val os = System.getProperty("os.name").lowercase()
         val home = System.getProperty("user.home")
 
@@ -76,6 +80,6 @@ class ProxyJarManager(private val logging: Logging) {
             else -> throw RuntimeException("Unsupported OS: $os")
         }
 
-        return basePath.resolve(EXTRACTED_PROXY_JAR_NAME)
+        return basePath.resolve(fileName)
     }
 }

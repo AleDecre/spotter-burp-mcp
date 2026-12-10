@@ -84,16 +84,18 @@ object ConnectionCommands {
      * Claude Desktop entry for Desktop running on the same machine and OS as Burp. Desktop only
      * supports stdio servers in its config file, so it launches the bundled bridge with Burp's Java.
      */
-    fun claudeDesktop(host: String, port: Int, java: String, proxy: String): ConnectionCommand {
+    fun claudeDesktopEntry(host: String, port: Int, java: String, proxy: String): JsonObject {
         val http = endpoint(host, port)
         require(listOf(java, proxy).none { it.isBlank() || it.contains('\n') || it.contains('\r') }) { "Invalid Java or bridge path." }
+        return buildJsonObject {
+            put("command", java)
+            putJsonArray("args") { add("-jar"); add(proxy); add("--http-url"); add(http) }
+        }
+    }
+
+    fun claudeDesktop(host: String, port: Int, java: String, proxy: String): ConnectionCommand {
         val entry = buildJsonObject {
-            putJsonObject("mcpServers") {
-                putJsonObject("burp-privacy") {
-                    put("command", java)
-                    putJsonArray("args") { add("-jar"); add(proxy); add("--http-url"); add(http) }
-                }
-            }
+            putJsonObject("mcpServers") { put("burp-privacy", claudeDesktopEntry(host, port, java, proxy)) }
         }
         val text = Json { prettyPrint = true }.encodeToString(JsonObject.serializer(), entry)
         return ConnectionCommand(text, "For Claude Desktop on this same computer. In Claude Desktop open Settings > Developer > Edit Config. " +

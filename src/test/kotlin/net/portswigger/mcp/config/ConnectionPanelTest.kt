@@ -17,7 +17,7 @@ class ConnectionPanelTest {
             fun buttons(component: Component): List<String> =
                 (if (component is JButton && !component.text.isNullOrBlank()) listOf(component.text) else emptyList()) +
                     (if (component is Container) component.components.flatMap(::buttons) else emptyList())
-            assertEquals(listOf("Command for Claude Code", "Command for VS Code", "Command for Codex", "Config for Claude Desktop"), buttons(panel))
+            assertEquals(listOf("Command for Claude Code", "Command for VS Code", "Command for Codex", "Install in Claude Desktop"), buttons(panel))
         }
     }
 }

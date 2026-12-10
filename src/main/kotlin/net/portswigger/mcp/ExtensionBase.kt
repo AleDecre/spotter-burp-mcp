@@ -20,6 +20,7 @@ class ExtensionBase : BurpExtension {
         config.privateTraffic.install(api, config)
 
         val proxyJarManager = ProxyJarManager(api.logging())
+        refreshClaudeDesktopEntry(api, config, proxyJarManager)
 
         val configUi = ConfigUi(
             config = config, proxyJarManager = proxyJarManager
@@ -52,5 +53,22 @@ class ExtensionBase : BurpExtension {
                 configUi.updateServerState(state)
             }
         }
+    }
+
+    /** After an update, keep an installed Claude Desktop entry working: new bridge, Burp's current Java, current port. */
+    private fun refreshClaudeDesktopEntry(api: MontoyaApi, config: McpConfig, proxyJarManager: ProxyJarManager) {
+        Thread({
+            runCatching {
+                val java = java.nio.file.Path.of(System.getProperty("java.home"), "bin",
+                    if (System.getProperty("os.name").lowercase().contains("win")) "java.exe" else "java").toString()
+                val updated = net.portswigger.mcp.providers.ClaudeDesktopInstaller().refreshOwnEntries(proxyJarManager.proxyDirectory()) {
+                    net.portswigger.mcp.providers.ConnectionCommands.claudeDesktopEntry(config.host, config.port, java, proxyJarManager.getProxyJar().toString())
+                }
+                if (updated.isNotEmpty()) {
+                    updated.forEach { api.logging().logToOutput("Updated the burp-privacy entry in $it (backup next to it). Restart Claude Desktop.") }
+                    ClientActivity.notice = "Claude Desktop entry updated: restart Claude Desktop"
+                }
+            }.onFailure { api.logging().logToError("Could not check the Claude Desktop configuration: ${it.message}") }
+        }, "burp-mcp-desktop-refresh").apply { isDaemon = true }.start()
     }
 }

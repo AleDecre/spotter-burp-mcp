@@ -39,12 +39,14 @@ class KtorServerManager(private val api: MontoyaApi) : ServerManager {
                 server = null
 
                 val mcpServer = Server(
-                    serverInfo = Implementation("burp-suite", "1.5.0-privacy.24"), options = ServerOptions(
+                    Implementation("burp-suite", "1.5.0-privacy.24"), ServerOptions(
                         capabilities = ServerCapabilities(
                             tools = ServerCapabilities.Tools(listChanged = false)
                         )
-                    )
+                    ),
+                    { net.portswigger.mcp.tools.serverInstructions(config) }
                 )
+                ClientActivity.clients = { mcpServer.sessions.values.mapNotNull { it.clientVersion?.name } }
 
                 server = embeddedServer(Netty, port = config.port, host = config.host) {
                     install(CORS) {

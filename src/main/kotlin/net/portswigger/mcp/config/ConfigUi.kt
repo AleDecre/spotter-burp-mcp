@@ -57,6 +57,11 @@ class ConfigUi(private val config: McpConfig, private val proxyJarManager: Proxy
         alignmentX = CENTER_ALIGNMENT
     }
     private val privacyStatusLabel = JLabel().apply { alignmentX = CENTER_ALIGNMENT }
+    private val clientStatusLabel = JLabel().apply {
+        font = Design.Typography.bodyLarge
+        foreground = Design.Colors.onSurface
+    }
+    @Volatile private var serverRunning = false
     private val projectStateLabel = JLabel()
     private val privacyDetailLabel = JLabel().apply { alignmentX = CENTER_ALIGNMENT }
     private val privacyTimer = Timer(1000) { refreshPrivacyStatus() }
@@ -140,6 +145,7 @@ class ConfigUi(private val config: McpConfig, private val proxyJarManager: Proxy
         keyLabel.text = keyText()
         autoApproveTargetsPanel.isVisible = config.requireHttpRequestApproval
         projectStateLabel.text = config.privacyPersistenceStatus()
+        clientStatusLabel.text = net.portswigger.mcp.ClientActivity.describe(serverRunning)
         privacyStatusLabel.text = "Selective HTTP privacy: ${if (config.privacyEnabled) "ON" else "OFF"}"
         privacyDetailLabel.text = if (config.privacyEnabled) "${config.privacySession.aliasCount()} aliases locally (${config.privacySession.evictedCount()} least-recently-used evicted); unfiltered tools blocked."
             else "Unfiltered tools are available; target data may leave Burp."
@@ -318,6 +324,7 @@ class ConfigUi(private val config: McpConfig, private val proxyJarManager: Proxy
     }
 
     fun updateServerState(state: ServerState) {
+        serverRunning = state is ServerState.Running
         CoroutineScope(Dispatchers.Swing).launch {
             suppressToggleEvents = true
 
@@ -373,7 +380,7 @@ class ConfigUi(private val config: McpConfig, private val proxyJarManager: Proxy
                 alignmentX = LEFT_ALIGNMENT
             })
             add(createVerticalStrut(8))
-            for (label in listOf(serverStatusLabel, privacyStatusLabel, privacyDetailLabel, projectStateLabel, approvedTargetCountLabel)) {
+            for (label in listOf(serverStatusLabel, clientStatusLabel, privacyStatusLabel, privacyDetailLabel, projectStateLabel, approvedTargetCountLabel)) {
                 label.alignmentX = LEFT_ALIGNMENT
                 add(label)
             }

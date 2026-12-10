@@ -32,66 +32,25 @@ Use this when Burp Suite and Claude Desktop run on the **same machine**, either 
 2. Click **Add**, choose **Java** as the type and select `burp-mcp-privacy-1.5.0-p24.jar` (from the release folder, or `build/libs/burp-mcp-all.jar` if you built it yourself).
 3. Open the **MCP** tab. Check that the server is enabled and listening on `http://127.0.0.1:9876/mcp`. Leave privacy masking enabled.
 
-The bridge `mcp-privacy-proxy-1.5.0-p24.jar` is extracted when you press a configuration button in the MCP tab (for example **Config for Claude Desktop**), not when the extension loads. It goes to:
+### 2. Install in Claude Desktop
 
-| OS | Bridge folder |
-|---|---|
-| Windows | `%APPDATA%\BurpSuite\mcp-proxy\` |
-| Linux | `~/.BurpSuite/mcp-proxy/` |
+In Burp's **MCP** tab, under **Connect your agent**, click **Install in Claude Desktop** and confirm.
 
-### 2. Add the server to Claude Desktop
-
-1. In Burp's **MCP** tab, under **Connect your agent**, click **Config for Claude Desktop**, then **Copy configuration**. The block already contains this computer's Java and bridge paths and the applied port.
-2. In Claude Desktop, open **Settings > Developer > Edit Config**. This opens the configuration file the app actually uses; do not look for it by hand.
-3. If the file has no `mcpServers`, paste the whole block. Otherwise add only the `burp-privacy` entry inside the existing `mcpServers`, keeping the other servers and settings. Save the file.
+- The extension adds a `burp-privacy` entry to Claude Desktop's configuration file. Other servers and settings are kept, and a backup (`claude_desktop_config.json.bak-<date>`) is saved next to the file.
+- If several configuration files exist (for example a Microsoft Store installation), it asks which one **Settings > Developer > Edit Config** opens.
+- The entry runs the bundled bridge with Burp's own Java. The bridge is extracted to `%APPDATA%\BurpSuite\mcp-proxy\` on Windows or `~/.BurpSuite/mcp-proxy/` on Linux and macOS, and is named after its content (`mcp-privacy-proxy-<hash>.jar`).
+- **Updates need no reconfiguration.** When a new version of the extension loads, it points an existing `burp-privacy` entry that uses one of its bridges at the current bridge, Java and port, with a backup. Entries that point elsewhere are left alone.
+- If Claude Desktop is not found, or you prefer to edit the file yourself, choose **Copy configuration**: the block already contains this computer's paths and the applied port. Paste the `burp-privacy` entry inside `mcpServers` in **Edit Config**.
 
 The **Command for Claude Code** button configures the Claude Code CLI, not the Desktop app.
 
-If you cannot use the button, write the entry by hand:
-
-**Windows** (use the Java runtime bundled with Burp; replace `<user>` with your user name):
-
-```json
-{
-  "mcpServers": {
-    "burp-privacy": {
-      "command": "C:\\Users\\<user>\\AppData\\Local\\Programs\\BurpSuite\\jre\\bin\\java.exe",
-      "args": [
-        "-jar",
-        "C:\\Users\\<user>\\AppData\\Roaming\\BurpSuite\\mcp-proxy\\mcp-privacy-proxy-1.5.0-p24.jar",
-        "--http-url",
-        "http://127.0.0.1:9876/mcp"
-      ]
-    }
-  }
-}
-```
-
-**Linux** (any Java 21 or newer works; Burp's bundled runtime is usually at `<Burp install folder>/jre/bin/java`):
-
-```json
-{
-  "mcpServers": {
-    "burp-privacy": {
-      "command": "/home/<user>/BurpSuitePro/jre/bin/java",
-      "args": [
-        "-jar",
-        "/home/<user>/.BurpSuite/mcp-proxy/mcp-privacy-proxy-1.5.0-p24.jar",
-        "--http-url",
-        "http://127.0.0.1:9876/mcp"
-      ]
-    }
-  }
-}
-```
-
-When writing it by hand, use absolute paths, because Desktop does not expand `~` or `%APPDATA%`. If you changed the port in Burp, change `9876` too.
-
 ### 3. Restart and check
 
-1. Start Burp first, then quit Claude Desktop completely and reopen it. On Windows, also close it from the system tray icon.
-2. In a new chat, ask: *"Run only privacy_status from burp-privacy."*
-3. The reply should show `"enabled": true` and `"version": "1.5.0-privacy.24"`.
+1. Keep Burp running, quit Claude Desktop completely (on Windows also from the tray icon) and reopen it.
+2. The header of the **MCP** tab shows the connected client and its last tool call, for example `Client: Claude Desktop · last call privacy_status just now`.
+3. In a chat you can also ask: *"Run only privacy_status from burp-privacy."* The reply shows `"enabled": true` and the extension version.
+
+When it connects, the client receives short workflow instructions from the server (privacy rules, how to find, read and test traffic, verdicts in Organizer), so no special prompt is needed.
 
 ### Troubleshooting
 
@@ -120,7 +79,7 @@ Work only on this machine and follow these rules:
 
 Steps:
 1. Detect the OS and environment (Windows, Linux, WSL, VM) and where Burp and the client run. Burp listens on http://127.0.0.1:9876/mcp unless the MCP tab shows another port.
-2. Find the bridge extracted by the extension (%APPDATA%\BurpSuite\mcp-proxy\mcp-privacy-proxy-1.5.0-p24.jar on Windows, ~/.BurpSuite/mcp-proxy/ on Linux) and Burp's Java (jre/bin/java or java.exe in Burp's install folder).
+2. Find the newest bridge extracted by the extension (%APPDATA%\BurpSuite\mcp-proxy\mcp-privacy-proxy-<hash>.jar on Windows, ~/.BurpSuite/mcp-proxy/ on Linux; press Install in Claude Desktop or Copy configuration in the MCP tab first if none exists) and Burp's Java (jre/bin/java or java.exe in Burp's install folder).
 3. Find the config file the client really uses. For Claude Desktop it is the file opened by Settings > Developer > Edit Config; Store installations may use %LOCALAPPDATA%\Claude-Data\claude_<package>\claude_desktop_config.json and leave an inactive copy. If you find more than one, ask me which one Edit Config opens.
 4. Configure the client:
    - Claude Desktop: stdio entry "burp-privacy" in mcpServers, command = Burp's Java (absolute path), args = ["-jar", "<absolute bridge path>", "--http-url", "http://127.0.0.1:<port>/mcp"].

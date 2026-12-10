@@ -18,6 +18,8 @@ interface PrivacyPlugin {
     /** Lowercase id, 2–40 characters (letters, digits, '-'); also the key of the plugin's data in the project. */
     val id: String
     fun registerTools(server: Server, context: PrivacyPluginContext)
+    /** Optional lines appended to the workflow instructions sent to clients when they connect. Keep them short. */
+    val instructions: String? get() = null
     /** Optional settings shown in the privacy section of the MCP tab. Never expose these values through a tool. */
     fun settingsPanel(config: McpConfig): JComponent? = null
 }

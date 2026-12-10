@@ -50,6 +50,7 @@ suspend fun Server.runGuardedTool(name: String, execute: suspend () -> List<Cont
                 "Workflow: privacy_list_http_history (source=proxy|repeater|intruder|organizer|selected|captured) -> privacy_prepare_http_exchange -> privacy_read_document; " +
                 "privacy_send_http_request sends a modified request and returns the masked response.")
     }
+    net.portswigger.mcp.ClientActivity.recordCall(name)
     val trace = activityLogs[this]
     val event = trace?.first?.begin(name, trace.second)
     return try {
