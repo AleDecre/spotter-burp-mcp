@@ -1,41 +1,33 @@
 <p>
-	Integrates Burp Suite with AI clients using the Model Context Protocol (MCP). This extension exposes Burp
-	functionality through an MCP server, enabling AI assistants to perform security testing tasks, analyze traffic, and
-	interact with Burp tools programmatically.
+	Spotter is an MCP server for Burp Suite that turns your AI client (Claude Desktop, Claude Code, VS Code, Codex) into a
+	pentest copilot. You browse and decide; the agent works on your traffic: it finds interesting requests, reads them,
+	tests them through Burp and records a verdict on each test in the Organizer.
 </p>
 
 <p>
-	For more information about the protocol, visit <a
-		href="https://modelcontextprotocol.io/">modelcontextprotocol.io</a>
+	Client data stays in Burp: hosts, cookies, tokens, e-mails, identifiers, encoded values and your own sensitive terms
+	are replaced by stable placeholders before anything reaches the model, and Burp restores them only when a request
+	is sent. Detection is heuristic: review what the agent sees in the Review tab.
 </p>
 
 <p>
-	<strong>Note:</strong> Any data sent to external tools via this extension is subject to their data processing
-	policies.
+	Based on PortSwigger's MCP Server extension; not an official PortSwigger release.
 </p>
 
 <h2>Features</h2>
 <ul>
-	<li>Send HTTP/1.1 and HTTP/2 requests directly from AI clients with security controls</li>
-	<li>Access and filter proxy history (HTTP and WebSocket) with regex support</li>
-	<li>Generate and poll Burp Collaborator payloads for out-of-band testing (Professional only)</li>
-	<li>Create Repeater tabs and send requests to Intruder</li>
-	<li>Export and modify project and user configuration via JSON</li>
-	<li>Control proxy intercept, task execution engine, and message editor contents</li>
-	<li>Built-in encoding utilities (URL, Base64) and random string generation</li>
-	<li>Automatic Claude Desktop installation with packaged stdio proxy server</li>
-	<li>Configurable target approval system for HTTP requests and history access</li>
-	<li>Interact with Organizer entries</li>
+	<li>Selective, reversible masking with stable placeholders, sensitive terms, allowlist and recovery key</li>
+	<li>Search Proxy history and site map, read exchanges, send requests and payload variants (anomalies only)</li>
+	<li>Access-control testing with another user's session, decoding of SAML/JWT/encoded values, Collaborator (Professional)</li>
+	<li>Verdicts in Organizer, recent activity and coverage of what is still untested</li>
+	<li>One-click installation in Claude Desktop; commands for Claude Code, VS Code and Codex</li>
+	<li>Approval of outgoing requests and project data access</li>
 </ul>
 
 <h2>Usage</h2>
 <ol>
-	<li>Navigate to the "MCP" tab and enable the MCP server.</li>
-	<li>Configure security settings including auto-approve targets and configuration editing permissions.</li>
-	<li>Use the installer button to automatically configure Claude Desktop, or manually configure your MCP client to
-		connect to <code class="InlineCode">http://127.0.0.1:9876</code> (SSE mode) or use the packaged stdio proxy
-		server.</li>
-	<li>Interact with Burp through your AI client using the available MCP tools.</li>
+	<li>Open the "Spotter" tab and click Install in Claude Desktop (or copy the command for another client).</li>
+	<li>Restart the client: the tab header shows the connected client and its last call.</li>
+	<li>Add client and project names under Privacy &gt; Always mask these terms, and save the recovery key.</li>
+	<li>Ask the agent to work on in-scope items; approve its requests when Burp asks.</li>
 </ol>
-
-<p><br>Copyright &copy; 2025-2026 PortSwigger Ltd.</p>

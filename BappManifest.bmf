@@ -1,13 +1,13 @@
-Uuid: 9952290f04ed4f628e624d0aa9dccebc 
+Uuid: 74c02ae1e599455190def851ad6c21f6
 ExtensionType: 1
-Name: MCP Server
-RepoName: mcp-server
-ScreenVersion: 1.4.0
-SerialVersion: 12
+Name: Spotter MCP Server
+RepoName: spotter-burp-mcp
+ScreenVersion: 1.5.0
+SerialVersion: 1
 MinPlatformVersion: 26
 ProOnly: False
-Author: Daniel S, PortSwigger & Daniel Allen, PortSwigger
-ShortDescription: Integrate Burp Suite with AI Clients using the Model Context Protocol (MCP).
+Author: Spotter contributors (based on PortSwigger's MCP Server)
+ShortDescription: MCP server for Burp Suite: an AI pentest copilot that keeps client data in Burp.
 EntryPoint: burp-mcp-all.jar
 BuildCommand: ./gradlew embedProxyJar
 SupportedProducts: Pro, Community

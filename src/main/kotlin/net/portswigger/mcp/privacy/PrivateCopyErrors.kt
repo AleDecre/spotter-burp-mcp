@@ -16,7 +16,7 @@ object PrivateCopyErrors {
             else -> Failure("CLIPBOARD_ERROR", "The masked text was prepared, but writing to the system clipboard failed.")
         }
         if (root is PrivacyException) return when (root.message) {
-            "Enable selective HTTP privacy before copying a masked exchange", "Enable selective HTTP privacy before copying a masked target" -> Failure("PRIVACY_DISABLED", "Enable selective HTTP privacy in the Burp MCP tab before copying.")
+            "Enable selective HTTP privacy before copying a masked exchange", "Enable selective HTTP privacy before copying a masked target" -> Failure("PRIVACY_DISABLED", "Enable selective HTTP privacy in the Spotter tab in Burp before copying.")
             "Privacy project store is closed" -> Failure("PROJECT_CLOSED", "The project/extension closed while copying. Reopen the project and retry with the restored session.")
             "Privacy session changed while copying", "Privacy session changed; list privacy history again" -> Failure("SESSION_CHANGED", "The privacy session changed during the copy. Retry using the current session.")
             "Privacy state could not be saved in the Burp project" -> Failure("PROJECT_SAVE_FAILED", "Masked text was prepared, but its mapping/reference could not be saved to the Burp project. Retry before sharing or closing the project.")

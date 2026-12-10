@@ -1,4 +1,4 @@
-// Modified by the Burp MCP privacy fork, 2026 (GPL-3.0 section 5a); see NOTICE.
+// Modified by the Spotter fork, 2026 (GPL-3.0 section 5a); see NOTICE.
 import java.time.Instant
 
 abstract class EmbedProxyJarTask : DefaultTask() {
@@ -135,7 +135,7 @@ tasks {
                 mapOf(
                     "Implementation-Title" to project.name,
                     "Implementation-Version" to project.version,
-                    "Implementation-Vendor" to "PortSwigger",
+                    "Implementation-Vendor" to "Spotter contributors",
                     "Built-By" to System.getProperty("user.name"),
                     "Built-Date" to Instant.now().toString(),
                     "Built-JDK" to "${System.getProperty("java.version")} (${System.getProperty("java.vendor")} ${

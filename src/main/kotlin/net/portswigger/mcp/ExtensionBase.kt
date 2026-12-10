@@ -1,4 +1,4 @@
-// Modified by the Burp MCP privacy fork, 2026 (GPL-3.0 section 5a); see NOTICE.
+// Modified by the Spotter fork, 2026 (GPL-3.0 section 5a); see NOTICE.
 package net.portswigger.mcp
 
 import burp.api.montoya.BurpExtension
@@ -11,7 +11,7 @@ import net.portswigger.mcp.providers.ProxyJarManager
 class ExtensionBase : BurpExtension {
 
     override fun initialize(api: MontoyaApi) {
-        api.extension().setName("Burp MCP Server")
+        api.extension().setName("Spotter MCP Server")
 
         val config = McpConfig(api.persistence().extensionData(), api.logging())
         config.keyStore = net.portswigger.mcp.privacy.PreferencesPrivacyKeyStore(
@@ -41,7 +41,7 @@ class ExtensionBase : BurpExtension {
             }
         }
 
-        api.userInterface().registerSuiteTab("MCP", configUi.component)
+        api.userInterface().registerSuiteTab("Spotter", configUi.component)
 
         api.extension().registerUnloadingHandler {
             serverManager.shutdown()

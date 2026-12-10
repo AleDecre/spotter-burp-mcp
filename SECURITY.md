@@ -23,4 +23,4 @@ The goal is to let an MCP client (and the model behind it) work on Burp traffic 
 
 ## Reporting a vulnerability
 
-Please report security issues privately through GitHub's **Security > Report a vulnerability** on this repository, not in public issues. Include the version shown in Burp's MCP tab and the steps to reproduce, without real client data.
+Please report security issues privately through GitHub's **Security > Report a vulnerability** on this repository, not in public issues. Include the version shown in Burp's Spotter tab and the steps to reproduce, without real client data.

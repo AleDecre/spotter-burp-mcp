@@ -1,6 +1,6 @@
 package net.portswigger.mcp
 
-/** What the MCP tab shows about connected clients: who initialized a session and the last tool call. */
+/** What the Spotter tab shows about connected clients: who initialized a session and the last tool call. */
 object ClientActivity {
     @Volatile var clients: () -> List<String> = { emptyList() }
     @Volatile var lastTool: String? = null; private set

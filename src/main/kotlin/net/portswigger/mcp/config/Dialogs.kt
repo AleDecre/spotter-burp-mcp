@@ -1,4 +1,4 @@
-// Modified by the Burp MCP privacy fork, 2026 (GPL-3.0 section 5a); see NOTICE.
+// Modified by the Spotter fork, 2026 (GPL-3.0 section 5a); see NOTICE.
 package net.portswigger.mcp.config
 
 import burp.api.montoya.MontoyaApi
@@ -43,7 +43,7 @@ object Dialogs {
 
     private fun createDialog(parent: Component?): JDialog {
         val parentWindow = SwingUtilities.getWindowAncestor(parent)
-        return JDialog(parentWindow, "Burp MCP Server", Dialog.ModalityType.APPLICATION_MODAL).apply {
+        return JDialog(parentWindow, "Spotter MCP Server", Dialog.ModalityType.APPLICATION_MODAL).apply {
             background = Design.Colors.surface
             defaultCloseOperation = JDialog.DISPOSE_ON_CLOSE
             isResizable = true

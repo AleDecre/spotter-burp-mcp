@@ -1,4 +1,4 @@
-// Modified by the Burp MCP privacy fork, 2026 (GPL-3.0 section 5a); see NOTICE.
+// Modified by the Spotter fork, 2026 (GPL-3.0 section 5a); see NOTICE.
 package net.portswigger.mcp.tools
 
 import burp.api.montoya.MontoyaApi
@@ -267,7 +267,7 @@ fun Server.registerTools(api: MontoyaApi, config: McpConfig) {
     }
 
     val toolingDisabledMessage =
-        "User has disabled configuration editing. They can enable it in the MCP tab in Burp by selecting 'Enable tools that can edit your config'"
+        "User has disabled configuration editing. They can enable it in the Spotter tab in Burp by selecting 'Enable tools that can edit your config'"
 
     mcpTool<SetProjectOptions>("Sets project-level configuration in JSON format. This will be merged with existing configuration. Make sure to export before doing this, so you know what the schema is. Make sure the JSON has a top level 'user_options' object!") {
         if (config.configEditingTooling) {

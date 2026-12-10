@@ -1,4 +1,4 @@
-// Modified by the Burp MCP privacy fork, 2026 (GPL-3.0 section 5a); see NOTICE.
+// Modified by the Spotter fork, 2026 (GPL-3.0 section 5a); see NOTICE.
 package net.portswigger.mcp.tools
 
 import burp.api.montoya.MontoyaApi
@@ -1028,7 +1028,7 @@ class ToolsKtTest {
                 )
                 
                 delay(100)
-                result.expectTextContent("User has disabled configuration editing. They can enable it in the MCP tab in Burp by selecting 'Enable tools that can edit your config'")
+                result.expectTextContent("User has disabled configuration editing. They can enable it in the Spotter tab in Burp by selecting 'Enable tools that can edit your config'")
             }
             
             verify(exactly = 0) { burpSuite.importProjectOptionsFromJson(any()) }

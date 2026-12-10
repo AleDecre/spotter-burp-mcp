@@ -1,11 +1,16 @@
-# Burp MCP Server with selective HTTP privacy
+# Spotter — MCP server for Burp Suite
 
-A fork of PortSwigger's [Burp Suite MCP Server](https://github.com/PortSwigger/mcp-server) extension for using AI agents (Claude Desktop, Claude Code, VS Code, Codex) on pentest traffic without handing them client data. **This is not an official PortSwigger release** and is not endorsed by PortSwigger.
+**An AI pentest copilot for Burp Suite: bring your own agent (Claude Desktop, Claude Code, VS Code, Codex), keep client data in Burp.**
 
-- **Selective, reversible masking.** Hosts, cookies, tokens, e-mails, identifiers, encoded blobs and your own sensitive terms are replaced inside Burp by stable placeholders. Burp restores them when the agent sends a request, so the agent can test without seeing the values.
-- **Copilot workflow.** You browse and decide; the agent finds, reads and tests your traffic with `privacy_*` tools and records a verdict on each test in Burp's Organizer.
+Spotter is an MCP (Model Context Protocol) server that runs inside Burp. You browse and decide; the agent works on your traffic: it finds the interesting requests, reads them, tests them through Burp and records a verdict on each test in the Organizer. Like a spotter, it watches, points things out and suggests the next move, while you take the shot.
+
+- **Human-led, not autonomous.** The agent follows what you do (`privacy_recent_activity`), proposes and runs focused tests (`privacy_send_http_request`, `privacy_send_variants`, access control with another user's session) and tells you what is still untested (`privacy_coverage`).
+- **Client data stays in Burp.** Hosts, cookies, tokens, e-mails, identifiers, encoded values and your own sensitive terms are replaced by stable placeholders before anything reaches the model; Burp restores them only when a request is sent.
+- **Any MCP client, any model.** Nothing is tied to a vendor service: use the client and model you already trust.
 - **Plug and play.** One click installs it in Claude Desktop, and updates keep the client working without reconfiguration.
-- **Heuristic, not a guarantee.** Unknown sensitive data can slip through. Review what the agent sees in the **Review** tab and read [SECURITY.md](SECURITY.md).
+- **Heuristic masking, not a guarantee.** Review what the agent sees in the **Review** tab and read [SECURITY.md](SECURITY.md).
+
+Spotter is a fork of PortSwigger's [Burp Suite MCP Server](https://github.com/PortSwigger/mcp-server). **It is not an official PortSwigger release** and is not endorsed by PortSwigger.
 
 Requirements: Burp Suite Professional or Community with Java 21 or newer (Burp's bundled runtime is fine). Scanner, Collaborator and issue tools need Burp Suite Professional.
 
@@ -17,11 +22,11 @@ Use this when Burp Suite and Claude Desktop run on the **same machine**, either 
 
 1. In Burp, open **Extensions > Installed**. If an older `burp-mcp-...-privacy` extension is listed, select it and click **Remove**.
 2. Click **Add**, choose **Java** as the type and select the release jar (`burp-mcp-privacy-<version>.jar`, or `build/libs/burp-mcp-all.jar` if you built it yourself).
-3. Open the **MCP** tab. Check that the server is enabled and listening on `http://127.0.0.1:9876/mcp`. Leave privacy masking enabled.
+3. Open the **Spotter** tab. Check that the server is enabled and listening on `http://127.0.0.1:9876/mcp`. Leave privacy masking enabled.
 
 ### 2. Install in Claude Desktop
 
-In Burp's **MCP** tab, under **Connect your agent**, click **Install in Claude Desktop** and confirm.
+In Burp's **Spotter** tab, under **Connect your agent**, click **Install in Claude Desktop** and confirm.
 
 - The extension adds a `burp-privacy` entry to Claude Desktop's configuration file. Other servers and settings are kept, and a backup (`claude_desktop_config.json.bak-<date>`) is saved next to the file.
 - If several configuration files exist (for example a Microsoft Store installation), it asks which one **Settings > Developer > Edit Config** opens.
@@ -34,7 +39,7 @@ The **Command for Claude Code** button configures the Claude Code CLI, not the D
 ### 3. Restart and check
 
 1. Keep Burp running, quit Claude Desktop completely (on Windows also from the tray icon) and reopen it.
-2. The header of the **MCP** tab shows the connected client and its last tool call, for example `Client: Claude Desktop · last call privacy_status just now`.
+2. The header of the **Spotter** tab shows the connected client and its last tool call, for example `Client: Claude Desktop · last call privacy_status just now`.
 3. In a chat you can also ask: *"Run only privacy_status from burp-privacy."* The reply shows `"enabled": true` and the extension version.
 
 When it connects, the client receives short workflow instructions from the server (privacy rules, how to find, read and test traffic, verdicts in Organizer), so no special prompt is needed.
@@ -46,7 +51,7 @@ The Desktop log for this server is `mcp-server-burp-privacy.log`. On Windows it 
 | Message in the log | Cause | Fix |
 |---|---|---|
 | `local runtime startup failed (... Unable to establish loopback connection <- SocketException: Invalid argument: connect)` | Windows only. Java needs a local socket to start its HTTP client. On some company PCs, a security policy or endpoint protection blocks these sockets in the user's `%TEMP%`. | The bridge uses `%ProgramData%\BurpMcpBridge\ipc` instead. If that folder is blocked too, add `"env": { "BURP_MCP_IPC_DIR": "C:\\<allowed folder>" }` to the `burp-privacy` entry. |
-| `cannot initialize the local Burp connection` | Burp was not reachable within the startup wait (45 s by default): it is not running, the extension is not loaded, or the port is different. | Start Burp, check the **MCP** tab, then restart Desktop. |
+| `cannot initialize the local Burp connection` | Burp was not reachable within the startup wait (45 s by default): it is not running, the extension is not loaded, or the port is different. | Start Burp, check the **Spotter** tab, then restart Desktop. |
 | `Burp returned an empty tool catalog` | The extension loaded only partly. | Remove and add the extension again in Burp, then restart Desktop. |
 | `Server transport closed unexpectedly` with no bridge message | The `java` or `.jar` path is wrong. | Check both paths in the configuration file. |
 
@@ -64,8 +69,8 @@ Work only on this machine and follow these rules:
 - Do not send paths, user names or config file contents to external services.
 
 Steps:
-1. Detect the OS and environment (Windows, Linux, WSL, VM) and where Burp and the client run. Burp listens on http://127.0.0.1:9876/mcp unless the MCP tab shows another port.
-2. Find the newest bridge extracted by the extension (%APPDATA%\BurpSuite\mcp-proxy\mcp-privacy-proxy-<hash>.jar on Windows, ~/.BurpSuite/mcp-proxy/ on Linux; press Install in Claude Desktop or Copy configuration in the MCP tab first if none exists) and Burp's Java (jre/bin/java or java.exe in Burp's install folder).
+1. Detect the OS and environment (Windows, Linux, WSL, VM) and where Burp and the client run. Burp listens on http://127.0.0.1:9876/mcp unless the Spotter tab shows another port.
+2. Find the newest bridge extracted by the extension (%APPDATA%\BurpSuite\mcp-proxy\mcp-privacy-proxy-<hash>.jar on Windows, ~/.BurpSuite/mcp-proxy/ on Linux; press Install in Claude Desktop or Copy configuration in the Spotter tab first if none exists) and Burp's Java (jre/bin/java or java.exe in Burp's install folder).
 3. Find the config file the client really uses. For Claude Desktop it is the file opened by Settings > Developer > Edit Config; Store installations may use %LOCALAPPDATA%\Claude-Data\claude_<package>\claude_desktop_config.json and leave an inactive copy. If you find more than one, ask me which one Edit Config opens.
 4. Configure the client:
    - Claude Desktop: stdio entry "burp-privacy" in mcpServers, command = Burp's Java (absolute path), args = ["-jar", "<absolute bridge path>", "--http-url", "http://127.0.0.1:<port>/mcp"].
@@ -73,7 +78,7 @@ Steps:
    - Client in WSL with Burp on Windows: run Burp's Windows java.exe through /mnt/<drive>/... with the Windows path of the bridge.
 5. Tell me to fully quit the client (on Windows also from the tray) and reopen it, then check the client log (for Claude Desktop: mcp-server-burp-privacy.log in Claude's logs folder).
 6. If the log shows "Unable to establish loopback connection" or "SocketException: Invalid argument: connect", antivirus or a policy probably blocks local sockets in %TEMP%: add "env": {"BURP_MCP_IPC_DIR": "<allowed local folder outside the user profile>"} to the entry, create the folder and have me restart the client.
-7. Verify only with privacy_status from burp-privacy: enabled true and the version shown in Burp's MCP tab. Starting the bridge by hand from a terminal does not prove the client works.
+7. Verify only with privacy_status from burp-privacy: enabled true and the version shown in Burp's Spotter tab. Starting the bridge by hand from a terminal does not prove the client works.
 8. Summarize what you changed, where the backups are and how to undo the changes.
 ```
 
@@ -200,7 +205,7 @@ The extension is a copilot: the tester browses and decides, the agent works on t
 
 ### Privacy plugins
 
-Team-specific tools (for example an internal report format) can be added without changing the core: implement `net.portswigger.mcp.tools.PrivacyPlugin`, list the class in `src/main/resources/META-INF/services/net.portswigger.mcp.tools.PrivacyPlugin` and rebuild. A plugin gets the privacy session and reference resolution, stores its masked data in the project with `putPluginData` (dropped when the placeholder key changes), keeps its settings with `McpConfig.pluginSetting` and can add a settings panel to the MCP tab. Its tools must be named `privacy_*` and must only return masked text.
+Team-specific tools (for example an internal report format) can be added without changing the core: implement `net.portswigger.mcp.tools.PrivacyPlugin`, list the class in `src/main/resources/META-INF/services/net.portswigger.mcp.tools.PrivacyPlugin` and rebuild. A plugin gets the privacy session and reference resolution, stores its masked data in the project with `putPluginData` (dropped when the placeholder key changes), keeps its settings with `McpConfig.pluginSetting` and can add a settings panel to the Spotter tab. Its tools must be named `privacy_*` and must only return masked text.
 
 ## Installation
 
@@ -238,7 +243,7 @@ Upon successful loading, the MCP Server Extension will be active within Burp Sui
 
 ### Configuring the Extension
 
-Everything is in Burp's **MCP** tab. The header shows the server, the connected client and its last call, privacy, the recovery key and approvals; click an item to go where it is changed.
+Everything is in Burp's **Spotter** tab. The header shows the server, the connected client and its last call, privacy, the recovery key and approvals; click an item to go where it is changed.
 
 - **Connect:** Install in Claude Desktop, commands for other clients, and the server host and port (default `http://127.0.0.1:9876`).
 - **Privacy:** masking on/off, terms that are always masked, the allowlist, plugin settings and the placeholder key.

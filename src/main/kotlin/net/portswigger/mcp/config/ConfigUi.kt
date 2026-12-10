@@ -1,4 +1,4 @@
-// Modified by the Burp MCP privacy fork, 2026 (GPL-3.0 section 5a); see NOTICE.
+// Modified by the Spotter fork, 2026 (GPL-3.0 section 5a); see NOTICE.
 package net.portswigger.mcp.config
 
 import io.ktor.util.network.*
@@ -416,7 +416,7 @@ class ConfigUi(private val config: McpConfig, private val proxyJarManager: Proxy
                     }
 
                     Dialogs.showMessageDialog(
-                        panel, "Failed to start Burp MCP Server: $friendlyMessage", ERROR_MESSAGE
+                        panel, "Failed to start Spotter MCP Server: $friendlyMessage", ERROR_MESSAGE
                     )
                 }
             }
@@ -429,7 +429,7 @@ class ConfigUi(private val config: McpConfig, private val proxyJarManager: Proxy
         val header = JPanel().apply {
             layout = BoxLayout(this, BoxLayout.Y_AXIS)
             border = BorderFactory.createEmptyBorder(14, 20, 10, 20)
-            add(JLabel("Burp MCP Server · selective privacy").apply {
+            add(JLabel("Spotter · MCP server for Burp Suite").apply {
                 font = Design.Typography.titleMedium
                 alignmentX = LEFT_ALIGNMENT
                 toolTipText = "Version ${net.portswigger.mcp.BuildInfo.version}"

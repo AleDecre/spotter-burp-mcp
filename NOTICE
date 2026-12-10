@@ -1,4 +1,4 @@
-Burp MCP Server with selective HTTP privacy
+Spotter — MCP server for Burp Suite
 
 This program is a modified version of "Burp Suite MCP Server Extension" by
 PortSwigger Ltd (https://github.com/PortSwigger/mcp-server), distributed under

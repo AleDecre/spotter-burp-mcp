@@ -303,7 +303,7 @@ internal fun withContentLength(request: HttpRequest): HttpRequest {
 fun Server.registerPrivacyTools(api: MontoyaApi, config: McpConfig) {
     val session = config.privacySession
     val audits = ConcurrentHashMap<String, Pair<String, Audit>>()
-    fun enabled() { config.assertPrivacyStateReady(); if (!config.privacyEnabled) throw PrivacyException("Enable selective HTTP privacy in the Burp MCP tab first") }
+    fun enabled() { config.assertPrivacyStateReady(); if (!config.privacyEnabled) throw PrivacyException("Enable selective HTTP privacy in the Spotter tab in Burp first") }
     fun page(offset: Int, count: Int) { if (offset < 0 || count !in 1..50) throw PrivacyException("Invalid offset or count (1–50)") }
     suspend fun permission(source: String) {
         enabled()
