@@ -84,6 +84,9 @@ class McpConfig(private val storage: PersistedObject, private val logging: Loggi
         return true
     }
 
+    /** Key ID whose recovery key the user has displayed (and presumably saved); drives the header reminder. */
+    var recoveryKeyShownFor by storage.string("")
+
     /** Settings of privacy plugins, saved with the project. Set only from the Burp UI; never exposed through a tool. */
     fun pluginSetting(plugin: String, key: String): String? = storage.getString("plugin.$plugin.$key")
     fun setPluginSetting(plugin: String, key: String, value: String?) {

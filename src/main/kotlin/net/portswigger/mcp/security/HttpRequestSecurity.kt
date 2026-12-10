@@ -10,25 +10,34 @@ interface UserApprovalHandler {
     ): Boolean
 }
 
+private val REQUEST_LINE = Regex("^[A-Z][A-Z0-9_-]{1,15} \\S+ HTTP/[0-9.]+\\s*$")
+
 class SwingUserApprovalHandler : UserApprovalHandler {
     override suspend fun requestApproval(
         hostname: String, port: Int, config: McpConfig, requestContent: String?, api: MontoyaApi?
     ): Boolean {
+        // Privacy tools put a one-line description of the operation before the request: show it as text, not as part of the request.
+        val lines = requestContent?.lines().orEmpty()
+        val split = lines.size > 1 && !REQUEST_LINE.matches(lines[0]) && REQUEST_LINE.matches(lines[1])
+        val operation = if (split) lines[0].trim() else null
+        val request = if (split) lines.drop(1).joinToString("\n") else requestContent
         val message = buildString {
-            appendLine("An MCP client is requesting to send an HTTP request to:")
+            appendLine("The agent wants to send a request to:")
             appendLine()
-            appendLine("Target: $hostname:$port")
+            appendLine("$hostname:$port")
+            operation?.takeIf { it.isNotEmpty() }?.let { appendLine(); appendLine(it) }
             appendLine()
+            append("Deny or Esc blocks it. \"Always allow\" stops asking for this target.")
         }
 
         val options = arrayOf(
-            "Allow Once", "Always Allow Host", "Always Allow Host:Port", "Deny"
+            "Allow once", "Always allow host", "Always allow host:port", "Deny"
         )
 
         val burpFrame = findBurpFrame()
 
         val result = Dialogs.requestOption(
-            burpFrame, message, options, requestContent, api
+            burpFrame, message, options, request, api
         )
 
         return when (result) {

@@ -46,24 +46,28 @@ class ConfigUi(private val config: McpConfig, private val proxyJarManager: Proxy
         toggleListener?.invoke(enabled)
     }
     private val validationErrorLabel = WarningLabel()
-    private val serverStatusLabel = JLabel("Server status: waiting").apply {
-        font = Design.Typography.bodyLarge
-        foreground = Design.Colors.onSurface
-        alignmentX = CENTER_ALIGNMENT
+    private val serverChip = StatusChip().apply { set(StatusChip.Level.NEUTRAL, "Server starting…") }
+    private val clientChip = StatusChip()
+    private val privacyChip = StatusChip()
+    private val keyChip = StatusChip()
+    private val approvalChip = StatusChip()
+    private val tabs = JTabbedPane()
+    private val privacyCheckBox = JCheckBox("Mask sensitive values before they reach the agent", config.privacyEnabled)
+    /** Asks before an action that weakens privacy or discards state. Replaceable in tests. */
+    internal var confirmAction: (title: String, message: String, ok: String) -> Boolean = { title, message, ok ->
+        JOptionPane.showOptionDialog(panel, message, title, JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE,
+            null, arrayOf(ok, "Cancel"), "Cancel") == 0
     }
     private val approvedTargetCountLabel = JLabel().apply {
         font = Design.Typography.bodyLarge
         foreground = Design.Colors.onSurfaceVariant
         alignmentX = CENTER_ALIGNMENT
     }
-    private val privacyStatusLabel = JLabel().apply { alignmentX = CENTER_ALIGNMENT }
-    private val clientStatusLabel = JLabel().apply {
-        font = Design.Typography.bodyLarge
-        foreground = Design.Colors.onSurface
-    }
     @Volatile private var serverRunning = false
-    private val projectStateLabel = JLabel()
-    private val privacyDetailLabel = JLabel().apply { alignmentX = CENTER_ALIGNMENT }
+    private val privacyDetailLabel = JLabel().apply {
+        font = Design.Typography.bodyMedium
+        foreground = Design.Colors.onSurfaceVariant
+    }
     private val privacyTimer = Timer(1000) { refreshPrivacyStatus() }
     private val allowlistArea = JTextArea(config.privacyAllowlist, 4, 35).apply { lineWrap = false }
     private var shownAllowlist = config.privacyAllowlist
@@ -144,14 +148,26 @@ class ConfigUi(private val config: McpConfig, private val proxyJarManager: Proxy
         syncAllowlistArea()
         keyLabel.text = keyText()
         autoApproveTargetsPanel.isVisible = config.requireHttpRequestApproval
-        projectStateLabel.text = config.privacyPersistenceStatus()
-        clientStatusLabel.text = net.portswigger.mcp.ClientActivity.describe(serverRunning)
-        privacyStatusLabel.text = "Selective HTTP privacy: ${if (config.privacyEnabled) "ON" else "OFF"}"
-        privacyDetailLabel.text = if (config.privacyEnabled) "${config.privacySession.aliasCount()} aliases locally (${config.privacySession.evictedCount()} least-recently-used evicted); unfiltered tools blocked."
-            else "Unfiltered tools are available; target data may leave Burp."
+        if (privacyCheckBox.isSelected != config.privacyEnabled) privacyCheckBox.isSelected = config.privacyEnabled
+        val activity = net.portswigger.mcp.ClientActivity
+        clientChip.set(if (activity.lastTool != null) StatusChip.Level.OK else StatusChip.Level.NEUTRAL,
+            activity.describe(serverRunning), "Clients that connected to this server and the last tool call. Click to connect a client.")
+        if (config.privacyEnabled) privacyChip.set(StatusChip.Level.OK, "Privacy on", "Sensitive values are masked before they reach the agent. Click for privacy settings.")
+        else privacyChip.set(StatusChip.Level.BAD, "Privacy OFF: real data reaches the agent", "Click for privacy settings.")
+        val keyId = config.privacySession.keyId()
+        if (config.recoveryKeyShownFor == keyId) keyChip.set(StatusChip.Level.OK, "Recovery key saved", "Key $keyId. Click to show it again.")
+        else keyChip.set(StatusChip.Level.WARN, "Save the recovery key", "Without it, placeholders cannot be reproduced if this project is lost. Click to show it.")
+        if (config.requireHttpRequestApproval) approvalChip.set(StatusChip.Level.OK, "Requests need approval", "Each target request asks first, unless the target is auto-approved.")
+        else approvalChip.set(StatusChip.Level.WARN, "Requests sent without approval", "Click to change permissions.")
+        val persistence = config.privacyPersistenceStatus()
+        val saved = if (persistence.startsWith("Project persistence: active")) "Privacy state is saved in this project." else persistence
+        privacyDetailLabel.foreground = if (config.privacyEnabled) Design.Colors.onSurfaceVariant else Design.Colors.error
+        privacyDetailLabel.text = if (config.privacyEnabled)
+            "${"%,d".format(config.privacySession.aliasCount())} values masked locally. Tools that would return unfiltered data are blocked. $saved"
+            else "Privacy is off: tools return real target data (hosts, cookies, tokens, personal data). $saved"
     }
 
-    private fun keyText() = "Key ID: ${config.privacySession.keyId()} (appears in every placeholder)"
+    private fun keyText() = "Key ID: ${config.privacySession.keyId()} — it appears in every placeholder."
 
     private fun showRecoveryKey() {
         val code = config.privacySession.key().recoveryCode()
@@ -161,6 +177,8 @@ class ConfigUi(private val config: McpConfig, private val proxyJarManager: Proxy
             "With it, a new Burp project (on any machine) reproduces the same placeholders.",
             "Keep it as confidential as the engagement data: with the key, masked values can be checked against guesses.",
             field), "Placeholder recovery key", JOptionPane.INFORMATION_MESSAGE)
+        config.recoveryKeyShownFor = config.privacySession.keyId()
+        refreshPrivacyStatus()
     }
 
     /** Restores a key from this machine's list or from a pasted recovery code. Returns true when the key changed. */
@@ -205,13 +223,34 @@ class ConfigUi(private val config: McpConfig, private val proxyJarManager: Proxy
         if (ok) { config.changePrivacyKey(net.portswigger.mcp.privacy.PrivacyKey.random()); refreshPrivacyStatus() }
     }
 
-    private fun applyTerms(text: String) {
-        val values = text.lines().map(String::trim).filter(String::isNotEmpty).distinct()
+    private fun applyTerms(area: JTextArea) {
+        val values = area.text.lines().map(String::trim).filter(String::isNotEmpty).distinct()
         if (values.size > 200 || values.any { it.length !in 3..200 }) {
-            Dialogs.showMessageDialog(panel, "Use up to 200 terms, each 3–200 characters.", ERROR_MESSAGE)
-        } else {
-            config.privacyTerms = values.joinToString("\n"); config.resetPrivacyState(); refreshPrivacyStatus()
+            Dialogs.showMessageDialog(panel, "Use up to 200 terms, each 3–200 characters.", ERROR_MESSAGE); return
         }
+        val text = values.joinToString("\n")
+        if (text == config.privacyTerms) { area.text = text; return }
+        if (!confirmAction("Save sensitive terms",
+                "Saving the terms starts a new privacy session.\n\nReferences the agent holds expire, so it must list items again. Placeholders do not change.",
+                "Save and start new session")) return
+        config.privacyTerms = text; area.text = text; config.resetPrivacyState(); refreshPrivacyStatus()
+    }
+
+    private fun newSession() {
+        if (!confirmAction("New privacy session",
+                "Start a new privacy session?\n\nReferences and documents given to the agent expire, so it must list items again. Placeholders and notes do not change.",
+                "Start new session")) return
+        config.resetPrivacyState(); refreshPrivacyStatus()
+    }
+
+    private fun setPrivacy(enabled: Boolean) {
+        if (!enabled && config.privacyEnabled && !confirmAction("Turn off privacy",
+                "Turn off privacy?\n\nThe agent will receive real target data: hosts, cookies, tokens and personal data. " +
+                    "Tools that bypass masking become available, and the current privacy session is reset.",
+                "Turn off privacy")) {
+            privacyCheckBox.isSelected = true; return
+        }
+        config.privacyEnabled = enabled; refreshPrivacyStatus()
     }
 
     /** Picks up rules added from the mapping view unless the user has unsaved edits in the box. */
@@ -235,82 +274,96 @@ class ConfigUi(private val config: McpConfig, private val proxyJarManager: Proxy
         return true
     }
 
+    /** Left-aligned row of buttons at their natural width. */
+    private fun buttonRow(vararg buttons: JComponent) = JPanel(java.awt.FlowLayout(java.awt.FlowLayout.LEFT, Design.Spacing.SM, 0)).apply {
+        isOpaque = false
+        buttons.forEach { add(it) }
+        maximumSize = Dimension(Int.MAX_VALUE, preferredSize.height)
+    }
+
+    private fun help(text: String) = JLabel(text).apply {
+        font = Design.Typography.bodyMedium
+        foreground = Design.Colors.onSurfaceVariant
+    }
+
+    private fun editor(area: JTextArea) = JScrollPane(area).apply {
+        preferredSize = Dimension(400, 110)
+        maximumSize = Dimension(Int.MAX_VALUE, 150)
+    }
+
     private fun createPrivacyPanel(): JPanel = JPanel().apply {
         layout = BoxLayout(this, BoxLayout.Y_AXIS)
-        border = BorderFactory.createEmptyBorder(Design.Spacing.MD, Design.Spacing.MD, Design.Spacing.MD, Design.Spacing.MD)
-        add(Design.createSectionLabel("HTTP Privacy — local selective masking"))
-        add(JCheckBox("Selective HTTP privacy (local, reversible)", config.privacyEnabled).apply {
-            addActionListener { config.privacyEnabled = isSelected; refreshPrivacyStatus() }
-        })
-        add(JLabel("Masks detected values and restores known placeholders before sending."))
-        add(JLabel("Heuristic detection: review text; unknown sensitive data can remain."))
-        add(JLabel("Text request bodies supported; unsupported response bodies explicitly omitted. No browser filtering."))
+        isOpaque = false
+
+        add(Design.createSectionLabel("Masking"))
         add(createVerticalStrut(Design.Spacing.SM))
-        add(JLabel("Additional sensitive terms — one per line (client names, internal names):"))
-        val terms = JTextArea(config.privacyTerms, 4, 35)
-        terms.lineWrap = true
-        terms.wrapStyleWord = true
-        add(JScrollPane(terms).apply {
-            preferredSize = Dimension(400, 120)
-            maximumSize = Dimension(Int.MAX_VALUE, 160)
+        add(privacyCheckBox.apply {
+            font = Design.Typography.bodyLarge
+            addActionListener { setPrivacy(isSelected) }
         })
-        val actions = JPanel(GridLayout(0, 1, 0, 8)).apply { isOpaque = false }
-        add(createVerticalStrut(8))
-        add(JPanel(GridLayout(0, 1)).apply {
-            isOpaque = false
-            add(JButton("Apply sensitive terms (new session)").apply {
-                addActionListener { applyTerms(terms.text) }
-            })
-            maximumSize = Dimension(Int.MAX_VALUE, preferredSize.height)
-        })
-        add(createVerticalStrut(Design.Spacing.MD))
-        add(JLabel("Allowlist — kept readable, one rule per line. Applies to new reads; existing placeholders stay valid."))
-        add(JLabel("key:orderId = field in clear everywhere · re:^[A-Z0-9]{6}$ = whole-value regex · ABC123 = exact value."))
-        add(JLabel("Sensitive terms always win. E-mails, tokens, hosts... inside an allowed field are still masked."))
-        add(JScrollPane(allowlistArea).apply {
-            preferredSize = Dimension(400, 120)
-            maximumSize = Dimension(Int.MAX_VALUE, 160)
-        })
-        add(createVerticalStrut(8))
-        add(JPanel(GridLayout(0, 1)).apply {
-            isOpaque = false
-            add(JButton("Apply allowlist (no reset)").apply {
-                addActionListener { applyAllowlist(allowlistArea.text) }
-            })
-            maximumSize = Dimension(Int.MAX_VALUE, preferredSize.height)
-        })
+        add(help("Values are replaced by placeholders such as __MCP_1a2b3c4d_EMAIL_9f8e7d6c5b4a__; Burp restores them when the agent sends a request."))
+        add(help("Detection is heuristic: check what the agent sees in the Review tab, and add the names it misses below."))
+
+        add(createVerticalStrut(Design.Spacing.LG))
+        add(Design.createSectionLabel("Always mask these terms"))
+        add(createVerticalStrut(Design.Spacing.SM))
+        add(help("Client, project or internal host names: one per line, 3–200 characters each."))
+        val terms = JTextArea(config.privacyTerms, 4, 35).apply { lineWrap = true; wrapStyleWord = true }
+        add(editor(terms))
+        add(createVerticalStrut(Design.Spacing.SM))
+        add(buttonRow(JButton("Save terms").apply { addActionListener { applyTerms(terms) } }))
+
+        add(createVerticalStrut(Design.Spacing.LG))
+        add(Design.createSectionLabel("Keep readable (allowlist)"))
+        add(createVerticalStrut(Design.Spacing.SM))
+        add(help("One rule per line: key:orderId (a field) · re:^[A-Z0-9]{6}$ (whole value) · ABC123 (exact value)."))
+        add(help("Sensitive terms, e-mails, tokens and hosts inside an allowed field stay masked. Applies to new reads."))
+        add(editor(allowlistArea))
+        add(createVerticalStrut(Design.Spacing.SM))
+        add(buttonRow(JButton("Save allowlist").apply { addActionListener { applyAllowlist(allowlistArea.text) } }))
+
         net.portswigger.mcp.tools.PrivacyPlugins.all.forEach { plugin ->
-            runCatching { plugin.settingsPanel(config) }.getOrNull()?.let { add(createVerticalStrut(Design.Spacing.MD)); add(it) }
+            runCatching { plugin.settingsPanel(config) }.getOrNull()?.let { add(createVerticalStrut(Design.Spacing.LG)); add(it) }
         }
+
+        add(createVerticalStrut(Design.Spacing.LG))
+        add(Design.createSectionLabel("Placeholder key"))
+        add(createVerticalStrut(Design.Spacing.SM))
+        add(help("The same value gets the same placeholder while this key is unchanged, across sessions and restarts."))
+        add(help("Save the recovery key in your password manager: in a new project, Restore key brings back the same placeholders."))
+        add(keyLabel.apply { font = Design.Typography.bodyMedium })
+        add(createVerticalStrut(Design.Spacing.SM))
+        add(buttonRow(
+            JButton("Show recovery key").apply { addActionListener { showRecoveryKey() } },
+            JButton("Restore key…").apply { addActionListener { restoreKeyDialog() } }))
         add(createVerticalStrut(Design.Spacing.MD))
-        add(JLabel("Placeholder key — same value, same placeholder, across sessions and restarts while the key is unchanged."))
-        add(JLabel("If this project is lost, restore the key in a new project: values get back the placeholders the agent already knows."))
-        add(keyLabel)
-        add(createVerticalStrut(8))
-        add(JPanel(GridLayout(1, 0, 8, 0)).apply {
-            isOpaque = false
-            add(JButton("Show recovery key").apply { addActionListener { showRecoveryKey() } })
-            add(JButton("Restore key…").apply { addActionListener { restoreKeyDialog() } })
-            add(JButton("Rotate key (new placeholders)").apply { addActionListener { rotateKey() } })
-            maximumSize = Dimension(Int.MAX_VALUE, preferredSize.height)
-        })
-        actions.add(JButton("Review last exchange locally").apply {
-            addActionListener {
-                val (original, masked) = config.privacySession.localPreview()
-                val view = JSplitPane(JSplitPane.HORIZONTAL_SPLIT,
-                    JScrollPane(JTextArea(original).apply { isEditable = false }),
-                    JScrollPane(JTextArea(masked).apply { isEditable = false })).apply {
-                    preferredSize = Dimension(1000, 550); resizeWeight = 0.5
-                }
-                JOptionPane.showMessageDialog(panel, view, "Original / masked — local preview (first 200,000 characters per message)", JOptionPane.PLAIN_MESSAGE)
-            }
-        })
-        actions.add(JButton("New privacy session (references expire, placeholders stay)").apply {
-            addActionListener { config.resetPrivacyState(); refreshPrivacyStatus() }
-        })
-        add(createVerticalStrut(12))
-        add(actions.apply { maximumSize = Dimension(Int.MAX_VALUE, preferredSize.height) })
+        add(help("Between engagements only: a new key gives every value a new placeholder."))
+        add(createVerticalStrut(Design.Spacing.SM))
+        add(buttonRow(JButton("Rotate key…").apply {
+            foreground = Design.Colors.error
+            addActionListener { rotateKey() }
+        }))
         components.forEach { (it as? JComponent)?.alignmentX = LEFT_ALIGNMENT }
+    }
+
+    /** Review tab: compare what the agent saw with the original, then the activity and evidence views. */
+    private fun createReviewPanel(): JPanel = JPanel(BorderLayout()).apply {
+        add(JPanel(java.awt.FlowLayout(java.awt.FlowLayout.LEFT, Design.Spacing.SM, Design.Spacing.SM)).apply {
+            add(JButton("Compare last exchange (original / masked)").apply {
+                addActionListener {
+                    val (original, masked) = config.privacySession.localPreview()
+                    val view = JSplitPane(JSplitPane.HORIZONTAL_SPLIT,
+                        JScrollPane(JTextArea(original).apply { isEditable = false }),
+                        JScrollPane(JTextArea(masked).apply { isEditable = false })).apply {
+                        preferredSize = Dimension(1000, 550); resizeWeight = 0.5
+                    }
+                    JOptionPane.showMessageDialog(panel, view, "Original (left) and what the agent saw (right) — first 200,000 characters per message", JOptionPane.PLAIN_MESSAGE)
+                }
+            })
+            add(JButton("New privacy session…").apply { addActionListener { newSession() } })
+            add(help("Nothing here is sent to the agent."))
+        }, BorderLayout.NORTH)
+        add(workbench, BorderLayout.CENTER)
     }
 
     fun onEnabledToggled(listener: (Boolean) -> Unit) {
@@ -335,24 +388,24 @@ class ConfigUi(private val config: McpConfig, private val proxyJarManager: Proxy
 
             when (state) {
                 ServerState.Starting, ServerState.Stopping -> {
-                    serverStatusLabel.text = if (state is ServerState.Starting) "Server status: starting" else "Server status: stopping"
+                    serverChip.set(StatusChip.Level.NEUTRAL, if (state is ServerState.Starting) "Server starting…" else "Server stopping…")
                     enabledToggle.isEnabled = false
                 }
 
                 ServerState.Running -> {
-                    serverStatusLabel.text = "Server status: running"
+                    serverChip.set(StatusChip.Level.OK, "Server running", "Listening on http://${config.host}:${config.port}/mcp")
                     enabledToggle.isEnabled = true
                     enabledToggle.setState(true, animate = false)
                 }
 
                 ServerState.Stopped -> {
-                    serverStatusLabel.text = "Server status: stopped"
+                    serverChip.set(StatusChip.Level.WARN, "Server stopped", "Turn it on in Server & permissions.")
                     enabledToggle.isEnabled = true
                     enabledToggle.setState(false, animate = false)
                 }
 
                 is ServerState.Failed -> {
-                    serverStatusLabel.text = "Server status: failed"
+                    serverChip.set(StatusChip.Level.BAD, "Server failed to start", state.exception.message)
                     enabledToggle.isEnabled = true
                     enabledToggle.setState(false, animate = false)
 
@@ -374,16 +427,21 @@ class ConfigUi(private val config: McpConfig, private val proxyJarManager: Proxy
     private fun buildUi() {
         val header = JPanel().apply {
             layout = BoxLayout(this, BoxLayout.Y_AXIS)
-            border = BorderFactory.createEmptyBorder(16, 20, 12, 20)
-            add(JLabel("Burp MCP Server 1.5.0-privacy.24").apply {
-                font = Design.Typography.headlineMedium
+            border = BorderFactory.createEmptyBorder(14, 20, 10, 20)
+            add(JLabel("Burp MCP Server · selective privacy").apply {
+                font = Design.Typography.titleMedium
                 alignmentX = LEFT_ALIGNMENT
+                toolTipText = "Version 1.5.0-privacy.24"
             })
             add(createVerticalStrut(8))
-            for (label in listOf(serverStatusLabel, clientStatusLabel, privacyStatusLabel, privacyDetailLabel, projectStateLabel, approvedTargetCountLabel)) {
-                label.alignmentX = LEFT_ALIGNMENT
-                add(label)
-            }
+            add(JPanel(java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 8, 0)).apply {
+                isOpaque = false
+                alignmentX = LEFT_ALIGNMENT
+                listOf(serverChip, clientChip, privacyChip, keyChip, approvalChip).forEach { add(it) }
+                maximumSize = Dimension(Int.MAX_VALUE, preferredSize.height * 3)
+            })
+            add(createVerticalStrut(6))
+            add(privacyDetailLabel.apply { alignmentX = LEFT_ALIGNMENT })
         }
         // One viewport per tab; track its width instead of splitting the window in half.
         fun section(vararg sections: JComponent): JScrollPane {
@@ -412,12 +470,21 @@ class ConfigUi(private val config: McpConfig, private val proxyJarManager: Proxy
                 verticalScrollBar.unitIncrement = 20
             }
         }
-        val tabs = JTabbedPane().apply {
-            addTab("HTTP privacy", section(createPrivacyPanel()))
-            addTab("Activity & evidence", workbench)
-            addTab("Server & permissions", section(serverConfigurationPanel, autoApproveTargetsPanel))
-            addTab("Connection & installation", section(advancedOptionsPanel, reinstallNotice, installationPanel))
+        tabs.apply {
+            addTab("Connect", section(installationPanel, advancedOptionsPanel, reinstallNotice))
+            addTab("Privacy", section(createPrivacyPanel()))
+            addTab("Review", createReviewPanel())
+            addTab("Server & permissions", section(serverConfigurationPanel, approvedTargetCountLabel, autoApproveTargetsPanel))
+            setToolTipTextAt(0, "Connect Claude Desktop, Claude Code, VS Code or Codex")
+            setToolTipTextAt(1, "What is masked before data reaches the agent")
+            setToolTipTextAt(2, "What the agent saw, activity and evidence")
+            setToolTipTextAt(3, "Server on/off, approvals and auto-approved targets")
         }
+        clientChip.onClick("Open Connect") { tabs.selectedIndex = 0 }
+        privacyChip.onClick("Open Privacy") { tabs.selectedIndex = 1 }
+        keyChip.onClick("Show the recovery key") { showRecoveryKey() }
+        approvalChip.onClick("Open Server & permissions") { tabs.selectedIndex = 3 }
+        serverChip.onClick("Open Server & permissions") { tabs.selectedIndex = 3 }
         panel.add(header, BorderLayout.NORTH)
         panel.add(tabs, BorderLayout.CENTER)
     }

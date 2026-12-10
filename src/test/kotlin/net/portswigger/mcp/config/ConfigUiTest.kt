@@ -29,22 +29,31 @@ class ConfigUiTest {
             (if(component is JLabel) listOf(component.text ?: "") else emptyList()) +
                 (if(component is Container) component.components.flatMap(::labels) else emptyList())
         try {
-            assertTrue(labels(ui.component).any { it.contains("Selective HTTP privacy: OFF") })
+            assertTrue(labels(ui.component).any { it == "Privacy OFF: real data reaches the agent" })
             assertTrue(labels(ui.component).none { it.contains("<html>",ignoreCase=true) })
-            assertTrue(labels(ui.component).any { it == "Unfiltered tools are available; target data may leave Burp." })
+            assertTrue(labels(ui.component).any { it.startsWith("Privacy is off: tools return real target data") })
             assertTrue(labels(ui.component).any { it == "Auto-approved target entries: 0" })
+            assertTrue(labels(ui.component).any { it == "Save the recovery key" })
             fun checkboxes(component: Component): List<javax.swing.JCheckBox> =
                 (if(component is javax.swing.JCheckBox) listOf(component) else emptyList()) +
                     (if(component is Container) component.components.flatMap(::checkboxes) else emptyList())
-            SwingUtilities.invokeAndWait { checkboxes(ui.component).first { it.text == "Selective HTTP privacy (local, reversible)" }.doClick() }
+            val mask = checkboxes(ui.component).first { it.text == "Mask sensitive values before they reach the agent" }
+            SwingUtilities.invokeAndWait { mask.doClick() }
             assertTrue(config.privacyEnabled)
-            assertTrue(labels(ui.component).any { it == "Selective HTTP privacy: ON" })
+            assertTrue(labels(ui.component).any { it == "Privacy on" })
+            var asked = 0
+            ui.confirmAction = { _, message, _ -> asked++; assertTrue(message.contains("real target data")); false }
+            SwingUtilities.invokeAndWait { mask.doClick() }
+            assertTrue(config.privacyEnabled && mask.isSelected && asked == 1, "cancel keeps privacy on")
+            ui.confirmAction = { _, _, _ -> true }
+            SwingUtilities.invokeAndWait { mask.doClick() }
+            assertFalse(config.privacyEnabled)
             config.addAutoApproveTarget("example.test")
             SwingUtilities.invokeAndWait {}
             assertTrue(labels(ui.component).any { it == "Auto-approved target entries: 1" })
             ui.updateServerState(ServerState.Running)
             SwingUtilities.invokeAndWait {}
-            assertTrue(labels(ui.component).any { it == "Server status: running" })
+            assertTrue(labels(ui.component).any { it == "Server running" })
         } finally { ui.cleanup() }
     }
 }

@@ -13,9 +13,13 @@ object ClientActivity {
     fun describe(running: Boolean, now: Long = System.currentTimeMillis()): String {
         if (!running) return "Client: server is not running"
         val names = runCatching { clients() }.getOrDefault(emptyList()).map(::label).distinct()
-        val who = names.joinToString(", ").ifEmpty { "none connected yet — use Connect your agent" }
-        val last = lastTool?.let { " · last call $it ${ago(now - lastCallAt)}" }.orEmpty()
-        return "Client: $who$last" + (notice?.let { " · $it" }.orEmpty())
+        val last = lastTool?.let { "last call $it ${ago(now - lastCallAt)}" }
+        val text = when {
+            names.isNotEmpty() -> "Client: ${names.joinToString(", ")}" + (last?.let { " · $it" }.orEmpty())
+            last != null -> "Client: $last"
+            else -> "No client connected yet"
+        }
+        return text + (notice?.let { " · $it" }.orEmpty())
     }
 
     internal fun label(name: String) = when (name.lowercase()) {

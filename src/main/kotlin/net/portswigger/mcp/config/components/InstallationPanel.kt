@@ -34,21 +34,6 @@ class InstallationPanel(
         alignmentX = LEFT_ALIGNMENT
         add(Design.createSectionLabel("Connect your agent"))
         add(createVerticalStrut(Design.Spacing.SM))
-        add(JPanel(FlowLayout(FlowLayout.LEFT)).apply {
-            isOpaque = false
-            alignmentX = LEFT_ALIGNMENT
-            add(JLabel("Where will you paste the command?"))
-            add(terminal)
-        })
-        add(JPanel(FlowLayout(FlowLayout.LEFT, Design.Spacing.SM, Design.Spacing.SM)).apply {
-            isOpaque = false
-            alignmentX = LEFT_ALIGNMENT
-            ConnectionClient.entries.forEach { client ->
-                add(Design.createFilledButton("Command for ${client.label}").apply {
-                    addActionListener { prepareCommand(client, this) }
-                })
-            }
-        })
         add(JPanel(FlowLayout(FlowLayout.LEFT, Design.Spacing.SM, Design.Spacing.SM)).apply {
             isOpaque = false
             alignmentX = LEFT_ALIGNMENT
@@ -57,7 +42,23 @@ class InstallationPanel(
             })
             add(JLabel("Adds burp-privacy to Claude Desktop on this computer (other servers kept, backup saved)."))
         })
-        add(JTextArea("Claude Code, VS Code and Codex: choose the terminal, copy the command and run it there; nothing is changed until you run it. Claude Code is the CLI; for the Claude Desktop app use Install in Claude Desktop.").apply {
+        add(createVerticalStrut(Design.Spacing.MD))
+        add(JPanel(FlowLayout(FlowLayout.LEFT)).apply {
+            isOpaque = false
+            alignmentX = LEFT_ALIGNMENT
+            add(JLabel("Other clients — where will you paste the command?"))
+            add(terminal)
+        })
+        add(JPanel(FlowLayout(FlowLayout.LEFT, Design.Spacing.SM, Design.Spacing.SM)).apply {
+            isOpaque = false
+            alignmentX = LEFT_ALIGNMENT
+            ConnectionClient.entries.forEach { client ->
+                add(Design.createOutlinedButton("Command for ${client.label}").apply {
+                    addActionListener { prepareCommand(client, this) }
+                })
+            }
+        })
+        add(JTextArea("Copy the command and run it in that terminal; nothing is changed until you run it. Claude Code is the CLI, not the Claude Desktop app.").apply {
             isEditable = false
             lineWrap = true
             wrapStyleWord = true
